@@ -1,0 +1,275 @@
+from sqlalchemy import func
+from sqlalchemy import UniqueConstraint
+from datetime import datetime
+from .app import db
+from sqlalchemy_serializer import SerializerMixin
+from flask_bcrypt import Bcrypt
+from enum import Enum
+
+bcrypt = Bcrypt()
+
+
+class User(db.Model, SerializerMixin):
+    __tablename__ = 'Users'
+    serialize_only = ('Id', 'Username', 'Email', 'Role', 'Created_at',)
+
+    Id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    Username = db.Column(db.String(100), unique=True, nullable=False)
+    Email = db.Column(db.String(150), unique=True, nullable=False)
+    Password = db.Column(db.String(255), nullable=False)
+    Created_at = db.Column(db.DateTime, default=datetime.utcnow())
+    Role_id = db.Column(db.Integer, db.ForeignKey('Roles.Id'), nullable=False)
+    Role = db.relationship("Role")
+    Posts = db.relationship('Post', backref='Author', lazy=True)
+
+    # def set_password(self, password):
+    #     self.Password = bcrypt.generate_password_hash(password).decode('utf-8')
+    #
+    # def check_password(self, password):
+    #     return bcrypt.check_password_hash(self.Password, password)
+
+    def to_dict(self):
+        user_dict = {
+            'Id': self.Id,
+            'Username': self.Username,
+            'Email': self.Email,
+            'Role': self.Role.to_dict() if self.Role else None,
+            'Created at': self.Created_at,
+        }
+
+        return user_dict
+
+    def __repr__(self):
+        return '<User: %r>' % self.Username
+
+
+class Role(db.Model, SerializerMixin):
+    __tablename__ = 'Roles'
+    serialize_only = ('Id', 'Name')
+
+    Id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    Name = db.Column(db.String(100), unique=True, nullable=False)
+
+    def to_dict(self):
+        return {
+            'Id': self.Id,
+            'Name': self.Name
+        }
+
+    def __repr__(self):
+        return '<Role name: %r>' % self.Name
+
+
+class Claim(db.Model):
+    __tablename__ = 'Claims'
+    serialize_only = ('Id', 'Type', 'Value', 'UserId')
+
+    Id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    Type = db.Column(db.String(100), nullable=False)
+    Value = db.Column(db.String(100), nullable=False)
+    UserId = db.Column(db.Integer, db.ForeignKey('Users.Id', ondelete='CASCADE'), nullable=False)
+
+    def to_dict(self):
+        return {
+            'Id': self.Id,
+            'Type': self.Type,
+            'Value': self.Value,
+            'UserId': self.UserId
+        }
+
+    def __repr__(self):
+        return '<Claim: %r>' % self.Type
+
+
+class GenderEnum(Enum):
+    MALE = 'Male'
+    FEMALE = 'Female'
+
+
+class Profile(db.Model):
+    __tablename__ = 'Profiles'
+
+    def __init__(self, Profile_picture_base64='default.jpg',
+                 Cover_photo_base64='default_cover.jpg', **kwargs):
+        super(Profile, self).__init__(**kwargs)
+
+        self.Profile_picture_base64 = Profile_picture_base64
+        self.Cover_photo_base64 = Cover_photo_base64
+
+    Id = db.Column(db.Integer, primary_key=True)
+    Bio = db.Column(db.Text)
+    Profile_picture = db.Column(db.Text, nullable=False, default='default.jpg')
+    Cover_photo = db.Column(db.Text, nullable=False, default='default_cover.jpg')
+    Date_of_birth = db.Column(db.Date)
+    Gender = db.Column(db.Enum(GenderEnum), nullable=True)
+    User_id = db.Column(db.Integer, db.ForeignKey('Users.Id'), nullable=False)
+
+    def set_profile_picture_base64(self, image_base64):
+        self.Profile_picture_base64 = image_base64
+
+    def get_profile_picture_base64(self):
+        return self.Profile_picture_base64
+
+    def set_cover_photo_base64(self, image_base64):
+        self.Cover_photo_base64 = image_base64
+
+    def get_cover_photo_base64(self):
+        return self.Cover_photo_base64
+
+    def __repr__(self):
+        return f'<Profile: {self.Id}>'
+
+
+class Friend(db.Model):
+    __tablename__ = 'Friends'
+    serialize_only = ('Friend1', 'Friend2', 'Created_at')
+
+    Id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    Friend1 = db.Column(db.Integer, db.ForeignKey('Users.Id', ondelete='CASCADE'), nullable=False)
+    Friend2 = db.Column(db.Integer, db.ForeignKey('Users.Id', ), nullable=False)
+    Created_at = db.Column(db.DateTime, default=datetime.utcnow())
+
+    def to_dict(self):
+        return {
+            'Friend1': self.Friend1,
+            'Friend2': self.Friend2,
+            'Created_at': self.Created_at,
+        }
+
+    def __repr__(self):
+        return '<Friend1: %r>' % self.Id
+
+
+class FriendRequest(db.Model):
+    __tablename__ = 'FriendRequests'
+    serialize_only = ('Sender_id', 'Receiver_id', 'Created_at')
+
+    Id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    Sender_id = db.Column(db.Integer, db.ForeignKey('Users.Id', ondelete='CASCADE'), nullable=False)
+    Receiver_id = db.Column(db.Integer, db.ForeignKey('Users.Id',), nullable=False)
+    Created_at = db.Column(db.DateTime, default=datetime.utcnow())
+    Sender = db.relationship('User', foreign_keys='FriendRequest.Sender_id')
+    Receiver = db.relationship('User', foreign_keys='FriendRequest.Receiver_id')
+
+    def to_dict(self):
+        return {
+            'Id': self.Id,
+            'Sender': self.Sender.to_dict(),
+            'Receiver': self.Receiver.to_dict(),
+            'Created_at': self.Created_at,
+        }
+
+    def __repr__(self):
+        return '<Friend request: %r>' % self.Id
+
+
+class Follower(db.Model):
+    __tablename__ = 'Followers'
+    serialize_only = ('Follower_id', 'Followed_id', 'Created_at')
+
+    Id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    Follower_id = db.Column(db.Integer, db.ForeignKey('Users.Id', ondelete='CASCADE'), nullable=False)
+    Followed_id = db.Column(db.Integer, db.ForeignKey('Users.Id', ), nullable=False)
+    Created_at = db.Column(db.DateTime, default=datetime.utcnow())
+
+    def to_dict(self):
+        return {
+            'Follower_id': self.Follower_id,
+            'Followed_id': self.Followed_id,
+            'Created_at': self.Created_at,
+        }
+
+    def __repr__(self):
+        return '<Friend1: %r>' % self.Id
+
+
+class Post(db.Model):
+    __tablename__ = 'Posts'
+    serialize_only = ('Id', 'Content', 'Date_posted', 'UserId', 'Image_base64',)
+
+    Id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    Content = db.Column(db.Text, nullable=False)
+    Date_posted = db.Column(db.DateTime, nullable=False, default=datetime.utcnow())
+    UserId = db.Column(db.Integer, db.ForeignKey('Users.Id', ondelete='CASCADE'), nullable=False)
+    Image_base64 = db.Column(db.Text, nullable=True)
+    Likes = db.relationship('Like', backref='post', lazy=True)
+    Comments = db.relationship('Comment', backref='post', lazy=True)
+
+    def add_image_base64(self, image_base64):
+        self.Image_base64 = image_base64
+
+    def get_images_base64(self):
+        return [self.image_base64] if self.image_base64 else []
+
+    def to_dict(self):
+        likes_query = db.session.query(Like).filter_by(post=self).count()
+        comments_query = db.session.query(Comment).filter_by(post=self).count()
+
+        # likes_dict = [{'UserId': like.UserId.isoformat()} for like in likes_query]
+        # comments_dict = [
+        #     {'UserId': comment.UserId, 'Content': comment.Content, 'Date_commented': comment.Date_commented.isoformat()}
+        #     for comment in comments_query]
+
+        return {
+            'Id': self.Id,
+            'Content': self.Content,
+            'Date_posted': self.Date_posted.isoformat(),
+            'UserId': self.UserId,
+            'Image_base64': self.Image_base64,
+            'Likes': {'count': likes_query},
+            'Comments': {'count': comments_query},
+        }
+
+    def __repr__(self):
+        return '<Post: %r>' % self.Id
+
+
+class Like(db.Model):
+    __tablename__ = "Likes"
+    serialize_only = ('Id', 'UserId', 'PostId')
+
+    Id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    UserId = db.Column(db.Integer, db.ForeignKey('Users.Id',), nullable=False)
+    PostId = db.Column(db.Integer, db.ForeignKey('Posts.Id', ), nullable=False)
+
+    def to_dict(self):
+        return {
+            'Id': self.Id,
+            'UserId': self.UserId,
+            'PostId': self.PostId,
+        }
+
+    def __repr__(self):
+        return '<Like: %r>' % self.Id
+
+
+class Comment(db.Model):
+    __tablename__ = "Comments"
+    serialize_only = ('Id', 'Content', 'Date_commented', 'UserId', 'PostId')
+
+    Id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    Content = db.Column(db.Text, nullable=False)
+    Date_commented = db.Column(db.DateTime, nullable=False, default=datetime.utcnow())
+    UserId = db.Column(db.Integer, db.ForeignKey('Users.Id'), nullable=False)
+    PostId = db.Column(db.Integer, db.ForeignKey('Posts.Id'), nullable=False)
+
+    def to_dict(self):
+        return {
+            'Id': self.Id,
+            'Content': self.Content,
+            'Date_commented': self.Date_commented,
+            'UserId': self.UserId,
+            'PostId': self.PostId,
+        }
+
+    def __repr__(self):
+        return '<Comment: %r>' % self.Id
+
+# with app.app_context():
+#     db.create_all()
+
+# @app.before_first_request
+# def create_tables():
+#     db.create_all()
+
+

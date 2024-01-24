@@ -1,0 +1,212 @@
+import logging
+from flask import Blueprint, request, jsonify, abort
+from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
+from ..middleware.jwt_decorators import admin_required, json_validator, permission_required, user_required
+from ..models import User, db, Role, Claim
+from .claim_service import create_claims_for_user
+from ..middleware.helpers import is_admin, user_update_schema, user_create_schema, login_schema
+from ..logging_config import logger
+
+
+user_service_bp = Blueprint('user_service', __name__)
+
+
+@user_service_bp.route('/users', methods=['POST'])
+@json_validator(schema=user_create_schema)
+def create_user():
+    try:
+        body = request.get_json()
+        username = body.get('Username', None)
+        email = body.get('Email', None)
+        password = body.get('Password', None)
+
+        user = User.query.filter((User.Email == email) | (User.Username == username)).first()
+        if not user:
+            user_role = Role.query.filter(Role.Name == 'Customer').first()
+
+            if not user_role:
+                msg = 'User role not found.'
+                logger.log(level=40, msg=msg)
+                return jsonify({
+                    'status': 'fail',
+                    'message': msg,
+                }), 500
+
+            try:
+                new_user = User(
+                    Username=username,
+                    Email=email,
+                    Password=password,
+                    Role_id=user_role.Id,
+                )
+
+                db.session.add(new_user)
+                db.session.flush()
+                print(new_user.Id)
+                create_claims_for_user(user_id=new_user.Id,
+                                           username=username,
+                                           email=email,
+                                           role_name=user_role.Name)
+                logger.log(level=20, msg='New user successfully created.')
+                db.session.commit()
+                return jsonify({
+                         'status': 'success',
+                         'message': 'Successfully created.',
+                         'data': new_user.to_dict(),
+                         # 'claims': claims
+                    }), 201
+
+            except Exception as e:
+                msg = f'Creating a new user failed! \nError: {str(e)}'
+                logger.log(level=40, msg=msg)
+                db.session.rollback()
+                return jsonify({
+                    'status': 'failed',
+                    'message': msg,
+                }), 500
+
+        else:
+            msg = 'email or/and username already exists.'
+            logger.log(level=40, msg=msg)
+            return jsonify({
+                'status': 'fail',
+                'message': msg,
+            }), 409
+
+    except Exception as e:
+        msg = f'An unexpected error occurred! \nError: {str(e)}'
+        logger.log(level=40, msg=msg)
+        return jsonify({
+            'status': 'failed',
+            'message': msg,
+        }), 500
+
+
+@user_service_bp.route('/users', methods=['GET'])
+@jwt_required()
+@admin_required()
+def get_users():
+    try:
+        users = User.query.all()
+
+        if not users:
+            msg = "The users list is empty"
+            logger.log(level=20, msg=msg)
+            return jsonify([], {'message': msg}), 200
+        users_list = [user.to_dict() for user in users]
+        return jsonify("Users list:", users_list), 200
+
+    except Exception as e:
+        msg = f'Failed to return users list! \nError: {str(e)}'
+        logger.log(level=40, msg=msg)
+        return jsonify({
+            'status': 'failed',
+            'message': msg,
+        }), 500
+
+
+@user_service_bp.route('/users/<int:user_id>', methods=['GET'])
+@jwt_required()
+@permission_required()
+def get_user_by_id(user_id):
+    current_user_id = get_jwt_identity()
+    print("current_user_id:", current_user_id)
+    try:
+        user = User.query.filter_by(Id=user_id).first()
+        if not user:
+            msg = f"User Id:{user_id} does not exist"
+            logger.log(level=20, msg=msg)
+            return jsonify(None, {"message": msg}), 404,
+
+        return jsonify(f"User Id: {user_id} details:", user.to_dict()), 200
+
+    except Exception as e:
+        msg = f"Failed to return user Id:{user_id}. \nError: {str(e)}"
+        logger.log(level=40, msg=msg)
+        return jsonify({
+            'status': 'failed',
+            'message': msg,
+        }), 500
+
+
+@user_service_bp.route('/users/<int:user_id>', methods=['PATCH'])
+@jwt_required()
+@permission_required()
+@json_validator(schema=user_update_schema)
+def update_user(user_id):
+    try:
+        current_user_id = get_jwt_identity()
+        user = User.query.get(user_id)
+
+        if user is None:
+            msg = f"User Id: {user_id} does not found"
+            logger.log(level=20, msg=msg)
+            return jsonify({
+                'status': 'fail',
+                'message': msg
+            }), 404
+
+        body = request.get_json()
+        email = body.get('Email', None)
+        password = body.get('Password', None)
+
+        if email is not None:
+            #check if a new email already exist
+            user.Email = email
+        if password is not None:
+            user.Password = password
+
+        db.session.commit()
+
+        msg = f"User ID: {user_id} details updated successfully. By user ID: {current_user_id}."
+        logger.log(level=20, msg=msg + ' User ID: {user_id')
+        return jsonify({
+            'status': 'success',
+            'message': msg,
+            'data': user.to_dict(),
+        }), 200
+    except Exception as e:
+        msg = f"Updating user failed! \nError: {str(e)}"
+        logger.log(level=40, msg=msg)
+        return jsonify({
+            'status': 'failed',
+            'message': msg
+        }), 500
+
+
+@user_service_bp.route('/users/<int:user_id>', methods=['DELETE'])
+@jwt_required()
+@permission_required()
+def delete_user(user_id):
+    try:
+        current_user = get_jwt_identity()
+
+        user = User.query.get(user_id)
+
+        if not user:
+            msg = f"User Id:{user_id} not found"
+            logger.log(level=20, msg=msg)
+            return jsonify({
+                'status': 'fail',
+                'message': msg
+            }), 404
+
+        Claim.query.filter_by(UserId=user_id).delete()
+
+        db.session.delete(user)
+        db.session.commit()
+
+        msg = f"User ID: {user_id} deleted successfully, By user ID: {current_user}."
+        logger.log(level=20, msg=msg)
+        return jsonify({
+            'status': 'success',
+            'message': msg
+        }), 200
+
+    except Exception as e:
+        msg = f'Deleting user failed! \nError: {str(e)}'
+        logger.log(level=40, msg=msg)
+        return jsonify({
+            'status': 'failed',
+            'message': msg
+        }), 500
