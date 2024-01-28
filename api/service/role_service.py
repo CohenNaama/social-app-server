@@ -1,7 +1,8 @@
 import logging
 from flask import Blueprint, request, jsonify
-from ..models import Role,db
-from ..middleware.jwt_decorators import admin_required
+from ..models import Role, db
+from ..middleware.jwt_decorators import admin_required, json_validator
+from .. middleware.helpers import create_role_schema
 from flask_jwt_extended import jwt_required
 from ..logging_config import logger
 
@@ -11,6 +12,7 @@ role_service_bp = Blueprint('role_service', __name__)
 @role_service_bp.route("/roles", methods=['POST'])
 @jwt_required()
 @admin_required()
+@json_validator(create_role_schema)
 def create_role():
     try:
         body = request.get_json()

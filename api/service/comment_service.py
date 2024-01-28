@@ -1,25 +1,24 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from sqlalchemy.exc import SQLAlchemyError
-from datetime import datetime
-
 from ..logging_config import logger
-from ..middleware.jwt_decorators import user_has_permission
-from ..models import Comment, User, Post, db
+from ..middleware.jwt_decorators import user_has_permission, json_validator
+from ..middleware.helpers import comment_create_schema
+from ..models import Comment, Post, db
 
 comment_service_bp = Blueprint('comment_service', __name__)
 
 
-@comment_service_bp.route('/comments', methods=['POST'])
+@comment_service_bp.route('/posts/<int:post_id>/comments', methods=['POST'])
 @jwt_required()
-def create_comment():
+@json_validator(comment_create_schema)
+def create_comment(post_id):
     try:
         current_user_id = get_jwt_identity()
         print("Current User ID:", current_user_id)
 
         data = request.get_json()
         content = data.get('Content')
-        post_id = data.get('PostId')
 
         post = Post.query.get(post_id)
         if not post:
@@ -37,22 +36,44 @@ def create_comment():
         msg = f"Failed to create a comment. \nError: {str(e)}"
         return jsonify({'status': 'failed', 'message': msg}), 500
 
+    except Exception as e:
+        msg = f"Failed to create a comment. \nError: {str(e)}"
+        logger.log(level=40, msg=msg)
+        return jsonify({'error': msg}), 500
 
-@comment_service_bp.route('/comments/<int:comment_id>', methods=['DELETE'])
+
+@comment_service_bp.route('/posts/<int:post_id>/comments', methods=['GET'])
+@jwt_required()
+def get_comments(post_id):
+    try:
+        post = Post.query.get(post_id)
+
+        if not post:
+            msg = 'Post not found.'
+            logger.log(level=40, msg=msg)
+            return jsonify({'error': msg}), 404
+
+        comments = Comment.query.filter_by(PostId=post_id).all()
+        comments_data = [comment.to_dict() for comment in comments]
+
+        return jsonify({'comments': comments_data}), 200
+
+    except Exception as e:
+        msg = f'Failed to get comments. Error: {str(e)}'
+        logger.log(level=40, msg=msg)
+        return jsonify({'error': msg}), 500
+
+
+@comment_service_bp.route('/posts/<int:post_id>/comments/<int:comment_id>', methods=['DELETE'])
 @jwt_required()
 @user_has_permission()
-def delete_comment(comment_id):
+def delete_comment(comment_id, post_id):
     try:
         current_user_id = get_jwt_identity()
         print("current:", current_user_id)
 
         comment = Comment.query.get(comment_id)
         print("comment:", comment)
-
-        # if comment.UserId != current_user_id:
-        #     msg = "Permission denied. You can only delete your own posts."
-        #     logger.log(level=40, msg=msg)
-        #     return jsonify({"status": "failed", "message": msg}), 403
 
         if not comment:
             msg = f"Comment Id:{comment_id} not found."
@@ -64,9 +85,14 @@ def delete_comment(comment_id):
 
         msg = f"Comment ID:{comment_id} deleted successfully."
         logger.log(level=20, msg=msg)
-        return jsonify({"status": "success", "message": msg}), 200
+        return jsonify({"status": "success", "message": msg}), 204
 
     except SQLAlchemyError as e:
         msg = f"Failed to delete comment ID: {comment_id}. \nError: {str(e)}"
         logger.log(level=40, msg=msg)
         return jsonify({'status': 'failed', 'message': msg}), 500
+
+    except Exception as e:
+        msg = f"Failed to delete comment ID: {comment_id}. \nError: {str(e)}"
+        logger.log(level=40, msg=msg)
+        return jsonify({'error': msg}), 500

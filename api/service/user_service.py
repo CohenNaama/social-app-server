@@ -90,9 +90,7 @@ def get_users():
         users = User.query.all()
 
         if not users:
-            msg = "The users list is empty"
-            logger.log(level=20, msg=msg)
-            return jsonify([], {'message': msg}), 200
+            return jsonify([], 200)
         users_list = [user.to_dict() for user in users]
         return jsonify("Users list:", users_list), 200
 
@@ -114,7 +112,7 @@ def get_user_by_id(user_id):
     try:
         user = User.query.filter_by(Id=user_id).first()
         if not user:
-            msg = f"User Id:{user_id} does not exist"
+            msg = f"User Id:{user_id} does not found"
             logger.log(level=20, msg=msg)
             return jsonify(None, {"message": msg}), 404,
 
@@ -151,7 +149,17 @@ def update_user(user_id):
         password = body.get('Password', None)
 
         if email is not None:
-            #check if a new email already exist
+            email_exists = db.session.query(
+                User.query.filter(User.Email == email, User.id != user_id).exists()).scalar()
+
+            if email_exists:
+                msg = f"Email '{email}' already exists. Please choose a different email."
+                logger.log(level=20, msg=msg)
+                return jsonify({
+                    'status': 'fail',
+                    'message': msg
+                }), 400
+
             user.Email = email
         if password is not None:
             user.Password = password
@@ -164,7 +172,7 @@ def update_user(user_id):
             'status': 'success',
             'message': msg,
             'data': user.to_dict(),
-        }), 200
+        }), 204
     except Exception as e:
         msg = f"Updating user failed! \nError: {str(e)}"
         logger.log(level=40, msg=msg)
@@ -201,7 +209,7 @@ def delete_user(user_id):
         return jsonify({
             'status': 'success',
             'message': msg
-        }), 200
+        }), 204
 
     except Exception as e:
         msg = f'Deleting user failed! \nError: {str(e)}'

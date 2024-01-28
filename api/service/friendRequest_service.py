@@ -9,13 +9,11 @@ from ..logging_config import logger
 friendRequest_service_bp = Blueprint('friendRequest_service', __name__)
 
 
-@friendRequest_service_bp.route('/friends/send_request/<int:friend_id>', methods=['POST'])
+@friendRequest_service_bp.route('/users/<int:user_id>/friends/send_request', methods=['POST'])
 @jwt_required()
-def send_friend_request(friend_id):
+def send_friend_request(user_id, friend_id):
     try:
-        current_user_id = get_jwt_identity()
-
-        current_user = User.query.get(current_user_id)
+        current_user = User.query.get(user_id)
         friend_user = User.query.get(friend_id)
 
         if not current_user or not friend_user:
@@ -23,32 +21,27 @@ def send_friend_request(friend_id):
             logger.log(level=40, msg=msg)
             return jsonify({"status": "failed", "message": msg}), 404
 
-        if current_user_id == friend_id:
+        if user_id == friend_id:
             msg = "You cannot send a friend request to yourself."
             logger.log(level=40, msg=msg)
             return jsonify({"status": "failed", "message": msg}), 400
 
-        existing_request_from_current_user = FriendRequest.query.filter_by(Sender_id=current_user_id,
-                                                                           Receiver_id=friend_id).first()
-        existing_request_from_friend = FriendRequest.query.filter_by(Sender_id=friend_id,
-                                                                     Receiver_id=current_user_id).first()
+        existing_request = FriendRequest.query.filter(
+            ((FriendRequest.Sender_id == user_id) & (FriendRequest.Receiver_id == friend_id)) |
+            ((FriendRequest.Sender_id == friend_id) & (FriendRequest.Receiver_id == user_id))
+        ).first()
 
-        if existing_request_from_current_user:
-            msg = "Friend request already sent."
+        if existing_request:
+            msg = "Friend request already exist."
             logger.log(level=40, msg=msg)
             return jsonify({"status": "failed", "message": msg}), 400
 
-        if existing_request_from_friend:
-            msg = "Friend request already received from the other user."
-            logger.log(level=40, msg=msg)
-            return jsonify({"status": "failed", "message": msg}), 400
-
-        if are_friends(current_user_id, friend_id):
+        if are_friends(user_id, friend_id):
             msg = "Users are already friends."
             logger.log(level=40, msg=msg)
             return jsonify({"status": "failed", "message": msg}), 400
 
-        friend_request = FriendRequest(Sender_id=current_user_id, Receiver_id=friend_id)
+        friend_request = FriendRequest(Sender_id=user_id, Receiver_id=friend_id)
 
         db.session.add(friend_request)
         db.session.commit()
@@ -64,18 +57,18 @@ def send_friend_request(friend_id):
 
 
 def are_friends(user_id1, user_id2):
-    friendship1 = Friend.query.filter_by(Friend1=user_id1, Friend2=user_id2).first()
-    friendship2 = Friend.query.filter_by(Friend1=user_id2, Friend2=user_id1).first()
+    friendship = Friend.query.filter(
+        ((Friend.Friend1 == user_id1) & (Friend.Friend2 == user_id2)) |
+        ((Friend.Friend1 == user_id2) & (Friend.Friend2 == user_id1))
+    )
 
-    return friendship1 is not None or friendship2 is not None
+    return friendship is not None
 
 
-@friendRequest_service_bp.route('/friends/accept_request/<int:requester_id>', methods=['POST'])
+@friendRequest_service_bp.route('/users/<int:current_user_id>/friends/accept_request', methods=['POST'])
 @jwt_required()
-def accept_friend_request(requester_id):
+def accept_friend_request(current_user_id, requester_id):
     try:
-        current_user_id = get_jwt_identity()
-
         if current_user_id == requester_id:
             msg = "You cannot accept a friend request from yourself."
             logger.log(level=40, msg=msg)
@@ -103,8 +96,8 @@ def accept_friend_request(requester_id):
         db.session.commit()
 
         msg = f"Friend request from User Id:{requester_id} accepted."
-        logger.log(level=40, msg=msg)
-        return jsonify({"status": "success", "message": msg}), 200
+        logger.log(level=20, msg=msg)
+        return jsonify({"status": "success", "message": msg}), 201
 
     except Exception as e:
         msg = f"Failed to accept friend request. Error: {str(e)}"
@@ -112,7 +105,7 @@ def accept_friend_request(requester_id):
         return jsonify({'status': 'failed', 'message': msg}), 500
 
 
-@friendRequest_service_bp.route('/friends/reject_request/<int:requester_id>', methods=['POST'])
+@friendRequest_service_bp.route('/users/<int:user_id>/friends/reject_request', methods=['POST'])
 @jwt_required()
 def reject_friend_request(requester_id):
     try:
@@ -142,7 +135,7 @@ def reject_friend_request(requester_id):
 
         msg = f"Friend request from User Id:{requester_id} rejected."
         logger.log(level=20, msg=msg)
-        return jsonify({"status": "success", "message": msg}), 200
+        return jsonify({"status": "success", "message": msg}), 204
 
     except Exception as e:
         msg = f"Failed to reject friend request. Error: {str(e)}"

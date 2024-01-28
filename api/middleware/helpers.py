@@ -24,6 +24,7 @@ def log_and_abort(log_level, status_code, message):
     response.headers["Content-Type"] = "application/json"
     abort(response)
 
+
 login_schema = {
     "type": "object",
     "properties": {
@@ -33,6 +34,13 @@ login_schema = {
     "required": ["Username", "Password"]
 }
 
+create_role_schema = {
+    "type": "object",
+    "properties": {
+        "role_name": {"type": "string"}
+    },
+    "required": ["role_name"]
+}
 
 user_create_schema = {
     "type": "object",
@@ -59,6 +67,18 @@ post_schema = {
     "type": "object",
     "properties": {
         "Content": {"type": "string"},
+        "Image_base64": {"type": "string"},
     },
     "required": ["Content"]
 }
+
+comment_create_schema = {
+    "type": "object",
+    "properties": {
+        "Content": {"type": "string"},
+    },
+    "required": ["Content"]
+}
+
+
+

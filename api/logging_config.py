@@ -25,6 +25,6 @@ consoleHandler = logging.StreamHandler()
 consoleHandler.setFormatter(logFormatter)
 logger.addHandler(consoleHandler)
 
-fileHandler = RotatingFileHandler("logs.log", backupCount=100, maxBytes=1000000)
+fileHandler = RotatingFileHandler("logs.log", backupCount=100, maxBytes=100000)
 fileHandler.setFormatter(logFormatter)
 logger.addHandler(fileHandler)
