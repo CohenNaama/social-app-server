@@ -1,7 +1,6 @@
 from flask import Blueprint, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from ..logging_config import logger
-from ..middleware.jwt_decorators import user_has_permission
 from ..models import User, Post, db, Like
 
 like_service_bp = Blueprint('like_service', __name__)

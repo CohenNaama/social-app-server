@@ -1,7 +1,6 @@
-from flask import Blueprint, request, jsonify, abort
-from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
+from flask import Blueprint, jsonify
+from flask_jwt_extended import jwt_required, get_jwt_identity
 from ..models import User, db, Friend
-from ..middleware.helpers import is_admin, user_update_schema, user_create_schema, login_schema
 from ..middleware.jwt_decorators import user_required, permission_required
 from ..logging_config import logger
 from sqlalchemy.exc import SQLAlchemyError
@@ -34,9 +33,39 @@ def get_user_friends(user_id):
         return jsonify({'status': 'failed', 'message': msg}), 500
 
 
-@friend_service_bp.route('/users/<int:user_id>/friends/cancel_friendship', methods=['POST'])
+@friend_service_bp.route('/users/<int:user_id>/friends/<int:friend_id>', methods=['GET'])
 @jwt_required()
-def cancel_friendship(friend_id):
+@permission_required()
+def get_user_friend(user_id, friend_id):
+    try:
+        friend = Friend.query.filter(
+            ((Friend.Friend1 == user_id) & (Friend.Friend2 == friend_id)) |
+            ((Friend.Friend1 == friend_id) & (Friend.Friend2 == user_id))
+        ).first()
+
+        if not friend:
+            msg = f"No friend found with ID: {friend_id}."
+            logger.log(level=40, msg=msg)
+            return jsonify({"status": "failed", "message": msg}), 404
+
+        friend_data = friend.to_dict()
+        return jsonify({"Friend": friend_data}), 200
+
+    except SQLAlchemyError as e:
+        msg = f"Failed to fetch friend information for user ID: {user_id} and friend ID: {friend_id}. \nError: {str(e)}"
+        logger.log(level=40, msg=msg)
+        return jsonify({'status': 'failed', 'message': msg}), 500
+
+    except Exception as e:
+        msg = f"Failed to fetch friend information for user ID: {user_id} and friend ID: {friend_id}. \nError: {str(e)}"
+        logger.log(level=40, msg=msg)
+        return jsonify({'status': 'failed', 'message': msg}), 500
+
+
+@friend_service_bp.route('/users/<int:user_id>/friends/cancel_friendship/<int:friend_id>', methods=['POST'])
+@jwt_required()
+@user_required()
+def cancel_friendship(user_id, friend_id):
     try:
         current_user_id = get_jwt_identity()
 
@@ -75,36 +104,4 @@ def cancel_friendship(friend_id):
         msg = f"Failed to cancel friendship. Error: {str(e)}"
         logger.log(level=40, msg=msg)
         return jsonify({'status': 'failed', 'message': msg}), 500
-
-
-# @friend_service_bp.route('/users/<int:user_id>/friends/mutual_friends', methods=['GET'])
-# @jwt_required()
-# def get_user_mutual_friends(user_id):
-#     try:
-#         current_user_id = get_jwt_identity()
-#
-#         if current_user_id != user_id and not is_admin(user_id):
-#             msg = "Permission denied. You can only view your own information."
-#             logger.log(level=40, msg=msg)
-#             return jsonify(None, {"status": "failed", "message": msg}), 403
-#
-#         user = User.query.filter_by(Id=user_id).first()
-#         if not user:
-#             msg = f"User Id:{user_id} does not exist"
-#             logger.log(level=20, msg=msg)
-#             return jsonify(None, {"status": "failed", "message": msg}), 404
-#
-#         mutual_friends = user.Friends and user.Followed_by
-#         mutual_friends_data = [friend.to_dict() for friend in mutual_friends]
-#
-#         return jsonify({"Mutual_friends": mutual_friends_data}), 200
-#
-#     except SQLAlchemyError as e:
-#         msg = f"Failed to retrieve mutual friends for user ID: {user_id}. \nError: {str(e)}"
-#         logger.log(level=40, msg=msg)
-#         return jsonify({'status': 'failed', 'message': msg}), 500
-
-
-# def get_user_friend_by_id(friend_id):
-
 

@@ -72,7 +72,7 @@ post_schema = {
     "required": ["Content"]
 }
 
-comment_create_schema = {
+comment_schema = {
     "type": "object",
     "properties": {
         "Content": {"type": "string"},

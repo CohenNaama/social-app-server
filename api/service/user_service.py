@@ -149,18 +149,16 @@ def update_user(user_id):
         password = body.get('Password', None)
 
         if email is not None:
-            email_exists = db.session.query(
-                User.query.filter(User.Email == email, User.id != user_id).exists()).scalar()
-
-            if email_exists:
+            existing_user_with_email = User.query.filter_by(Email=email).first()
+            if existing_user_with_email and existing_user_with_email.Id != user_id:
                 msg = f"Email '{email}' already exists. Please choose a different email."
                 logger.log(level=20, msg=msg)
                 return jsonify({
                     'status': 'fail',
                     'message': msg
                 }), 400
-
             user.Email = email
+
         if password is not None:
             user.Password = password
 

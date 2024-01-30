@@ -1,7 +1,8 @@
 from flask import request, Blueprint, request, jsonify, abort
 from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
-from ..middleware.jwt_decorators import admin_required, json_validator, permission_required, user_required
-from ..models import User, db, Post
+from ..middleware.jwt_decorators import (json_validator, permission_required, user_required, post_update_decorator,
+                                         post_delete_decorator)
+from ..models import User, db, Post, Like, Comment
 from ..middleware.helpers import is_admin
 from ..logging_config import logger
 from sqlalchemy.exc import SQLAlchemyError
@@ -14,17 +15,15 @@ post_service_bp = Blueprint('post_service', __name__)
 @post_service_bp.route('/users/<int:user_id>/posts', methods=['POST'])
 @jwt_required()
 @json_validator(post_schema)
-def create_post():
+def create_post(user_id):
     try:
-        print("Request JSON:", request.get_json())
-        current_user_id = get_jwt_identity()
-        current_user = User.query.get(current_user_id)
+        current_user = User.query.get(user_id)
 
         data = request.get_json()
         content = data.get('Content')
         image_base64 = data.get('Image_base64')
 
-        post = Post(UserId=current_user_id, Content=content, Image_base64=image_base64)
+        post = Post(UserId=user_id, Content=content, Image_base64=image_base64)
         db.session.add(post)
         db.session.commit()
 
@@ -43,7 +42,7 @@ def create_post():
         return jsonify({'error': msg}), 500
 
 
-@post_service_bp.route('/users/<int:user_id>/posts', methods=['GET'])
+@post_service_bp.route('/posts', methods=['GET'])
 @jwt_required()
 def get_all_posts():
     try:
@@ -63,9 +62,9 @@ def get_all_posts():
         return jsonify({'error': msg}), 500
 
 
-@post_service_bp.route('/users/<int:user_id>/posts', methods=['GET'])
+@post_service_bp.route('/posts/<int:post_id>', methods=['GET'])
 @jwt_required()
-def get_post_by_id(user_id, post_id):
+def get_post_by_id(post_id):
     try:
         post = Post.query.get(post_id)
 
@@ -88,13 +87,13 @@ def get_post_by_id(user_id, post_id):
         return jsonify({'error': msg}), 500
 
 
-@post_service_bp.route('/users/<int:user_id>/posts', methods=['PATCH'])
+@post_service_bp.route('/users/<int:user_id>/posts/<int:post_id>', methods=['PATCH'])
 @jwt_required()
+@post_update_decorator()
 @json_validator(post_schema)
 def update_post(user_id, post_id):
     try:
-        current_user_id = get_jwt_identity()
-        current_user = User.query.get(current_user_id)
+        current_user = User.query.get(user_id)
 
         post = Post.query.get(post_id)
         if not post:
@@ -102,7 +101,7 @@ def update_post(user_id, post_id):
             logger.log(level=20, msg=msg)
             return jsonify({"status": "failed", "message": msg}), 404
 
-        if post.UserId != current_user_id:
+        if post.UserId != user_id:
             msg = "You do not have permission to update this post."
             logger.log(level=40, msg=msg)
             return jsonify({"status": "failed", "message": msg}), 403
@@ -133,27 +132,26 @@ def update_post(user_id, post_id):
         return jsonify({'error': msg}), 500
 
 
-@post_service_bp.route('/users/<int:user_id>/posts', methods=['DELETE'])
+@post_service_bp.route('/users/<int:user_id>/posts/<int:post_id>', methods=['DELETE'])
 @jwt_required()
+@post_delete_decorator()
 def delete_post(user_id, post_id):
     try:
-        current_user_id = get_jwt_identity()
-        current_user = User.query.get(current_user_id)
-        print("current:", current_user_id)
+        current_user = User.query.get(user_id)
+        print("current:", user_id)
 
         post = Post.query.get(post_id)
-        is_admin_ = is_admin(current_user_id)
-        print("is admin:", is_admin_)
 
         if not post:
             msg = f"Post Id:{post_id} does not exist"
             logger.log(level=20, msg=msg)
             return jsonify({"status": "failed", "message": msg}), 404
 
-        if is_admin(current_user_id) is False or post.Author != current_user:
-            msg = "Permission denied. You can only delete your own posts."
-            logger.log(level=40, msg=msg)
-            return jsonify({"status": "failed", "message": msg}), 403
+        Like.query.filter_by(PostId=post_id).delete()
+
+        Comment.query.filter_by(PostId=post_id).delete()
+
+        db.session.flush()
 
         db.session.delete(post)
         db.session.commit()
@@ -163,6 +161,7 @@ def delete_post(user_id, post_id):
         return jsonify({"status": "success", "message": msg}), 204
 
     except SQLAlchemyError as e:
+        db.session.rollback()
         msg = f"Failed to delete post ID: {post_id}. \nError: {str(e)}"
         logger.log(level=40, msg=msg)
         return jsonify({'status': 'failed', 'message': msg}), 500
