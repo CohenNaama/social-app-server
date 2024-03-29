@@ -1,13 +1,14 @@
+from datetime import datetime
 from flask import request, Blueprint, request, jsonify, abort
 from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
 from ..middleware.jwt_decorators import (json_validator, permission_required, user_required, post_update_decorator,
                                          post_delete_decorator)
 from ..models import User, db, Post, Like, Comment
-from ..middleware.helpers import is_admin
 from ..logging_config import logger
 from sqlalchemy.exc import SQLAlchemyError
 from ..middleware.helpers import post_schema
-
+from ..utilities.query_utils import paginate_query
+from sqlalchemy import desc
 
 post_service_bp = Blueprint('post_service', __name__)
 
@@ -21,9 +22,10 @@ def create_post(user_id):
 
         data = request.get_json()
         content = data.get('Content')
-        image_base64 = data.get('Image_base64')
+        image_base64 = data.get('Image_base64', None)
+        current_time = datetime.utcnow()
 
-        post = Post(UserId=user_id, Content=content, Image_base64=image_base64)
+        post = Post(UserId=user_id, Content=content, Image_base64=image_base64, Date_posted=current_time)
         db.session.add(post)
         db.session.commit()
 
@@ -44,10 +46,50 @@ def create_post(user_id):
 
 @post_service_bp.route('/posts', methods=['GET'])
 @jwt_required()
+def endless_scroll_posts():
+    try:
+        sort_field = request.args.get('sort_field', 'Date_posted')
+        sort_order = request.args.get('sort_order', 'desc')
+        filter_field = request.args.get('filter_field', None)
+        filter_value = request.args.get('filter_value', None)
+        page = request.args.get('page', 1, type=int)
+        limit = request.args.get('limit', 5, type=int)
+
+        starting_point = (page - 1) * limit
+
+        posts_query = Post.query
+
+        if sort_field:
+            sort_order = sort_order.lower()
+            sort_column = getattr(Post, sort_field, None)
+            if sort_column:
+                posts_query = posts_query.order_by(sort_column.asc() if sort_order == 'asc' else sort_column.desc())
+
+        if filter_field and filter_value:
+            filter_column = getattr(Post, filter_field, None)
+            if filter_column:
+                posts_query = posts_query.filter(filter_column == filter_value)
+
+        return paginate_query(posts_query, Post, "posts", starting_point, limit)
+
+    except SQLAlchemyError as e:
+        msg = f"Failed to retrieve posts. \nError: {str(e)}"
+        logger.log(level=40, msg=msg)
+        return jsonify({'status': 'failed', 'message': msg}), 500
+
+    except Exception as e:
+        msg = f"Failed to retrieve posts. \nError: {str(e)}"
+        logger.log(level=40, msg=msg)
+        return jsonify({'error': msg}), 500
+
+
+@post_service_bp.route('/posts2', methods=['GET'])
+@jwt_required()
 def get_all_posts():
     try:
-        posts = Post.query.all()
-        posts_data = [post.to_dict() for post in posts]
+        user = get_jwt_identity()
+        posts = Post.query.order_by(desc(Post.Date_posted)).all()
+        posts_data = [post.to_dict(user) for post in posts]
 
         return jsonify({"status": "success", "posts": posts_data}), 200
 
@@ -66,6 +108,7 @@ def get_all_posts():
 @jwt_required()
 def get_post_by_id(post_id):
     try:
+        # user = get_jwt_identity()
         post = Post.query.get(post_id)
 
         if not post:
@@ -176,14 +219,16 @@ def delete_post(user_id, post_id):
 @jwt_required()
 def get_user_posts(user_id):
     try:
+        current_user = get_jwt_identity()
+
         user = User.query.filter_by(Id=user_id).first()
         if not user:
             msg = f"User Id:{user_id} does not exist"
             logger.log(level=20, msg=msg)
             return jsonify(None, {"status": "failed", "message": msg}), 404
 
-        user_posts = user.Posts
-        posts_data = [post.to_dict() for post in user_posts]
+        posts_data = [post.to_dict(current_user) for post in
+                      Post.query.filter_by(UserId=user_id).order_by(desc(Post.Date_posted)).all()]
 
         return jsonify({"posts": posts_data}), 200
 

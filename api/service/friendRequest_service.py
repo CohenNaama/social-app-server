@@ -1,3 +1,4 @@
+from datetime import datetime
 from flask import Blueprint, jsonify
 from flask_jwt_extended import jwt_required
 from ..models import User, db, Friend, FriendRequest
@@ -15,6 +16,7 @@ def send_friend_request(user_id, friend_id):
     try:
         current_user = User.query.get(user_id)
         friend_user = User.query.get(friend_id)
+        current_time = datetime.utcnow()
 
         if not current_user or not friend_user:
             msg = "Invalid user ID."
@@ -42,7 +44,7 @@ def send_friend_request(user_id, friend_id):
             logger.log(level=40, msg=msg)
             return jsonify({"status": "failed", "message": msg}), 400
 
-        friend_request = FriendRequest(Sender_id=user_id, Receiver_id=friend_id)
+        friend_request = FriendRequest(Sender_id=user_id, Receiver_id=friend_id, Created_at=current_time)
 
         db.session.add(friend_request)
         db.session.commit()

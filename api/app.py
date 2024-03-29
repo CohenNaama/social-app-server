@@ -13,18 +13,21 @@ from flask_cors import CORS
 
 app = Flask(__name__)
 CORS(app)
-app.config['SQLALCHEMY_DATABASE_URI'] = 'mssql+pymssql://naama:naama%3A2020@LAPTOP-V5SE4F0U:1433/FlaskDB'
+# CORS(app, resources={r"/users/<int:user_id>/*": {"origins": "http://localhost:3000"}})
+app.config['SQLALCHEMY_DATABASE_URI'] = 'mssql+pymssql://naama:nc2000@LAPTOP-V5SE4F0U:1433/FlaskDB'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+app.config['JSON_AS_ASCII'] = False
 db = SQLAlchemy(app)
 bcrypt = Bcrypt(app)
 migrate = Migrate(app, db)
 
 from .models import User, Role, Claim
 
-app.json_encoder = LazyJSONEncoder
-
 app.config['JWT_SECRET_KEY'] = '4a7adff1be5c465bbd6aa3bb84f984c1'
 jwt = JWTManager(app)
+
+app.json_encoder = LazyJSONEncoder
+
 
 
 swagger = Swagger(app, template={
@@ -50,6 +53,7 @@ from .service.follower_service import follower_service_bp
 from .service.comment_service import comment_service_bp
 from .service.friendRequest_service import friendRequest_service_bp
 from .service.like_service import like_service_bp
+from .service.profile_service import profile_bp
 
 
 app.register_blueprint(user_service_bp, db=db)
@@ -60,6 +64,7 @@ app.register_blueprint(follower_service_bp)
 app.register_blueprint(comment_service_bp)
 app.register_blueprint(friendRequest_service_bp)
 app.register_blueprint(like_service_bp)
+app.register_blueprint(profile_bp)
 
 
 @app.route('/test', methods=["GET"])
@@ -129,12 +134,17 @@ def example_route():
 def login():
     try:
         data = request.json
-
-        user = User.query.filter_by(Username=data.get("Username"), Password=data.get("Password")).first()
+        user = User.query.filter_by(Username=data.get("Username")).first()
 
         if user is None:
-            logger.log(level=20, msg=f"User not found for Username: {data.get('Username')}")
-            return jsonify({"Message": "Could not verify user, Please signup!"}), 404
+            logger.log(level=20, msg="Username or/and password invalid")
+            return jsonify({"Message": "Username or/and password invalid"}), 401
+
+        password_checked = user.check_password(data.get("Password"))
+
+        if password_checked is False:
+            logger.log(level=20, msg="Username or/and password invalid")
+            return jsonify({"Message": "Username or/and password invalid"}), 401
 
         user_claims = Claim.query.filter_by(UserId=user.Id).all()
 

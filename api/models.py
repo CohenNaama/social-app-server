@@ -22,11 +22,11 @@ class User(db.Model, SerializerMixin):
     Role = db.relationship("Role")
     Posts = db.relationship('Post', backref='Author', lazy=True)
 
-    # def set_password(self, password):
-    #     self.Password = bcrypt.generate_password_hash(password).decode('utf-8')
-    #
-    # def check_password(self, password):
-    #     return bcrypt.check_password_hash(self.Password, password)
+    def set_password(self, password):
+        self.Password = bcrypt.generate_password_hash(password).decode('utf-8')
+
+    def check_password(self, password):
+        return bcrypt.check_password_hash(self.Password, password)
 
     def to_dict(self):
         user_dict = {
@@ -88,15 +88,15 @@ class GenderEnum(Enum):
 
 class Profile(db.Model):
     __tablename__ = 'Profiles'
+    serialize_only = ('Id', 'Bio', 'Profile_picture', 'Cover_photo', 'Date_of_birth', 'Gender', 'User_id', 'Username', 'Email')
 
-    def __init__(self, Profile_picture_base64='default.jpg',
-                 Cover_photo_base64='default_cover.jpg', **kwargs):
+    def __init__(self, Profile_picture_base64='default.jpg', Cover_photo_base64='default_cover.jpg', **kwargs):
         super(Profile, self).__init__(**kwargs)
 
         self.Profile_picture_base64 = Profile_picture_base64
         self.Cover_photo_base64 = Cover_photo_base64
 
-    Id = db.Column(db.Integer, primary_key=True)
+    Id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     Bio = db.Column(db.Text)
     Profile_picture = db.Column(db.Text, nullable=False, default='default.jpg')
     Cover_photo = db.Column(db.Text, nullable=False, default='default_cover.jpg')
@@ -116,23 +116,40 @@ class Profile(db.Model):
     def get_cover_photo_base64(self):
         return self.Cover_photo_base64
 
+    #
+    def to_dict(self):
+
+        return {
+            'Id': self.Id,
+            'Bio': self.Bio,
+            'Profile_picture': self.Profile_picture,
+            'Cover_photo': self.Cover_photo,
+            'Date_of_birth': self.Date_of_birth,
+            'Gender': self.Gender,
+
+        }
+
     def __repr__(self):
         return f'<Profile: {self.Id}>'
 
 
 class Friend(db.Model):
     __tablename__ = 'Friends'
-    serialize_only = ('Friend1', 'Friend2', 'Created_at')
+    serialize_only = ('Id', 'Friend1', 'Friend2', 'Created_at')
 
     Id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     Friend1 = db.Column(db.Integer, db.ForeignKey('Users.Id', ondelete='CASCADE'), nullable=False)
     Friend2 = db.Column(db.Integer, db.ForeignKey('Users.Id', ), nullable=False)
     Created_at = db.Column(db.DateTime, default=datetime.utcnow())
 
-    def to_dict(self):
+    def to_dict(self, user_id):
+        friend_user = User.query.get(self.Friend1) if user_id == self.Friend2 else User.query.get(self.Friend2)
+
         return {
+            'Id': self.Id,
             'Friend1': self.Friend1,
             'Friend2': self.Friend2,
+            'Friend_Username': friend_user.Username if friend_user else None,
             'Created_at': self.Created_at,
         }
 
@@ -152,11 +169,25 @@ class FriendRequest(db.Model):
     Receiver = db.relationship('User', foreign_keys='FriendRequest.Receiver_id')
 
     def to_dict(self):
+        # isFriendRequest = db.session.query(FriendRequest).filter_by(Sender_id=sender_id, Receiver=jwt_user_id).first()
+        sender_dict = {
+            'Id': self.Sender.Id,
+            'Username': self.Sender.Username,
+            'Email': self.Sender.Email,
+        }
+
+        receiver_dict = {
+            'Id': self.Receiver.Id,
+            'Username': self.Receiver.Username,
+            'Email': self.Receiver.Email,
+        }
+
         return {
             'Id': self.Id,
-            'Sender': self.Sender.to_dict(),
-            'Receiver': self.Receiver.to_dict(),
+            'Sender': sender_dict,
+            'Receiver': receiver_dict,
             'Created_at': self.Created_at,
+            # 'isFriendRequest': True if isFriendRequest is not None else False
         }
 
     def __repr__(self):
@@ -189,6 +220,7 @@ class Post(db.Model):
 
     Id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     Content = db.Column(db.Text, nullable=False)
+    # Content = db.Column(db.Text(collation='utf8mb4_unicode_ci'))
     Date_posted = db.Column(db.DateTime, nullable=False, default=datetime.utcnow())
     UserId = db.Column(db.Integer, db.ForeignKey('Users.Id', ondelete='CASCADE'), nullable=False)
     Image_base64 = db.Column(db.Text, nullable=True)
@@ -201,23 +233,27 @@ class Post(db.Model):
     def get_images_base64(self):
         return [self.image_base64] if self.image_base64 else []
 
-    def to_dict(self):
+    @property
+    def username(self):
+        user = User.query.get(self.UserId)
+        return user.Username if user else None
+
+    def to_dict(self, jwt_user_id):
+        isLiked = db.session.query(Like).filter_by(UserId=jwt_user_id, PostId=self.Id).first()
+
         likes_query = db.session.query(Like).filter_by(post=self).count()
         comments_query = db.session.query(Comment).filter_by(post=self).count()
-
-        # likes_dict = [{'UserId': like.UserId.isoformat()} for like in likes_query]
-        # comments_dict = [
-        #     {'UserId': comment.UserId, 'Content': comment.Content, 'Date_commented': comment.Date_commented.isoformat()}
-        #     for comment in comments_query]
 
         return {
             'Id': self.Id,
             'Content': self.Content,
             'Date_posted': self.Date_posted.isoformat(),
             'UserId': self.UserId,
+            'Username': self.username,
             'Image_base64': self.Image_base64,
             'Likes': {'count': likes_query},
             'Comments': {'count': comments_query},
+            'isLiked': True if isLiked is not None else False
         }
 
     def __repr__(self):

@@ -6,7 +6,6 @@ import jsonschema
 from jsonschema import validate
 
 from ..logging_config import logger
-# from ..models import Comment, Post
 
 
 def admin_required():

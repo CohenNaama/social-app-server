@@ -80,5 +80,18 @@ comment_schema = {
     "required": ["Content"]
 }
 
+profile_schema = {
+    "type": "object",
+    "properties": {
+        "Bio": {"type": "string"},
+        "Profile_picture": {"type": "string"},
+        "Cover_photo": {"type": "string"},
+        "Date_of_birth": {"type": "string", "format": "date"},
+        "Gender": {"type": "string", "enum": ["MALE", "FEMALE", "OTHER"]}
+    },
+    "additionalProperties": False,
+    "required": []
+}
+
 
 

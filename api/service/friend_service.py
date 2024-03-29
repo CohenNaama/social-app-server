@@ -1,3 +1,4 @@
+from datetime import datetime
 from flask import Blueprint, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from ..models import User, db, Friend
@@ -11,7 +12,7 @@ friend_service_bp = Blueprint('friend_service', __name__)
 
 @friend_service_bp.route('/users/<int:user_id>/friends', methods=['GET'])
 @jwt_required()
-@permission_required()
+# @permission_required()
 def get_user_friends(user_id):
     try:
         user_friends = Friend.query.filter((Friend.Friend1 == user_id) | (Friend.Friend2 == user_id)).all()
@@ -19,7 +20,7 @@ def get_user_friends(user_id):
         if not user_friends:
             return jsonify([]), 200
 
-        friends_data = [friend.to_dict() for friend in user_friends]
+        friends_data = [friend.to_dict(user_id) for friend in user_friends]
         return jsonify({"Friends": friends_data}), 200
 
     except SQLAlchemyError as e:

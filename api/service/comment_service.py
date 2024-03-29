@@ -6,7 +6,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from ..logging_config import logger
 from ..middleware.jwt_decorators import json_validator, comment_delete_decorator, comment_update_decorator
 from ..middleware.helpers import comment_schema
-from ..models import Comment, Post, db
+from ..models import Comment, Post, db, User
+from sqlalchemy import desc
 
 comment_service_bp = Blueprint('comment_service', __name__)
 
@@ -21,13 +22,14 @@ def create_comment(post_id):
 
         data = request.get_json()
         content = data.get('Content')
+        current_time = datetime.utcnow()
 
         post = Post.query.get(post_id)
         if not post:
             msg = f"Post with ID {post_id} not found."
             return jsonify({"status": "failed", "message": msg}), 404
 
-        comment = Comment(Content=content, UserId=current_user_id, PostId=post_id)
+        comment = Comment(Content=content, UserId=current_user_id, PostId=post_id, Date_commented=current_time)
         db.session.add(comment)
         db.session.commit()
 
@@ -55,8 +57,28 @@ def get_comments(post_id):
             logger.log(level=40, msg=msg)
             return jsonify({'error': msg}), 404
 
-        comments = Comment.query.filter_by(PostId=post_id).all()
-        comments_data = [comment.to_dict() for comment in comments]
+        # comments = Comment.query.filter_by(PostId=post_id).all()
+        # comments_data = [comment.to_dict() for comment in comments]
+
+        comments = (
+            db.session.query(Comment)
+            .filter_by(PostId=post_id)
+            .join(User, Comment.UserId == User.Id)
+            .order_by(desc(Comment.Date_commented))
+            .add_entity(User).all()
+        )
+
+        comments_data = [
+            {
+                'Id': comment.Comment.Id,
+                'Content': comment.Comment.Content,
+                'Date_commented': comment.Comment.Date_commented,
+                'UserId': comment.Comment.UserId,
+                'Username': comment.User.Username,
+
+            }
+            for comment in comments
+        ]
 
         return jsonify({'comments': comments_data}), 200
 

@@ -2,10 +2,11 @@ import logging
 from flask import Blueprint, request, jsonify, abort
 from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
 from ..middleware.jwt_decorators import admin_required, json_validator, permission_required, user_required
-from ..models import User, db, Role, Claim
+from ..models import User, db, Role, Claim, Post, Friend, FriendRequest, Follower, Profile, Like, Comment
 from .claim_service import create_claims_for_user
 from ..middleware.helpers import is_admin, user_update_schema, user_create_schema, login_schema
 from ..logging_config import logger
+from sqlalchemy.exc import IntegrityError
 
 
 user_service_bp = Blueprint('user_service', __name__)
@@ -36,10 +37,9 @@ def create_user():
                 new_user = User(
                     Username=username,
                     Email=email,
-                    Password=password,
                     Role_id=user_role.Id,
                 )
-
+                new_user.set_password(password)
                 db.session.add(new_user)
                 db.session.flush()
                 print(new_user.Id)
@@ -84,7 +84,6 @@ def create_user():
 
 @user_service_bp.route('/users', methods=['GET'])
 @jwt_required()
-@admin_required()
 def get_users():
     try:
         users = User.query.all()
@@ -92,7 +91,7 @@ def get_users():
         if not users:
             return jsonify([], 200)
         users_list = [user.to_dict() for user in users]
-        return jsonify("Users list:", users_list), 200
+        return jsonify(users_list), 200
 
     except Exception as e:
         msg = f'Failed to return users list! \nError: {str(e)}'
@@ -160,7 +159,7 @@ def update_user(user_id):
             user.Email = email
 
         if password is not None:
-            user.Password = password
+            user.set_password(password)
 
         db.session.commit()
 
@@ -197,9 +196,18 @@ def delete_user(user_id):
                 'message': msg
             }), 404
 
+        Post.query.filter_by(UserId=user_id).delete()
         Claim.query.filter_by(UserId=user_id).delete()
+        Profile.query.filter_by(User_id=user_id).delete()
+        Friend.query.filter((Friend.Friend1 == user_id) | (Friend.Friend2 == user_id)).delete()
+        FriendRequest.query.filter(
+            (FriendRequest.Sender_id == user_id) | (FriendRequest.Receiver_id == user_id)).delete()
+        Follower.query.filter((Follower.Follower_id == user_id) | (Follower.Followed_id == user_id)).delete()
+        Like.query.filter_by(UserId=user_id).delete()
+        Comment.query.filter_by(UserId=user_id).delete()
 
         db.session.delete(user)
+
         db.session.commit()
 
         msg = f"User ID: {user_id} deleted successfully, By user ID: {current_user}."
@@ -208,6 +216,15 @@ def delete_user(user_id):
             'status': 'success',
             'message': msg
         }), 204
+
+    except IntegrityError as e:
+        db.session.rollback()
+        msg = f'Deleting user failed! \nError: {str(e)}'
+        logger.log(level=40, msg=msg)
+        return jsonify({
+            'status': 'failed',
+            'message': msg
+        }), 500
 
     except Exception as e:
         msg = f'Deleting user failed! \nError: {str(e)}'

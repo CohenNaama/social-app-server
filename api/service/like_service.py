@@ -6,7 +6,7 @@ from ..models import User, Post, db, Like
 like_service_bp = Blueprint('like_service', __name__)
 
 
-@like_service_bp.route('/posts/<int:post_id>/like', methods=['POST'])
+@like_service_bp.route('/posts/<int:post_id>/like-unlike', methods=['POST'])
 @jwt_required()
 def like_post(post_id):
     try:
@@ -33,7 +33,7 @@ def like_post(post_id):
             db.session.commit()
             msg = f'Post liked successfully by user ID: {current_user_id}.'
             logger.log(level=20, msg=msg)
-            return jsonify({'message': msg, 'liked': True}), 201
+            return jsonify({'message': msg, 'liked': True}), 204
 
     except Exception as e:
         msg = f'Failed to like/unlike post. Error: {str(e)}'
@@ -52,7 +52,7 @@ def get_likes(post_id):
             logger.log(level=40, msg=msg)
             return jsonify({'error': msg}), 404
 
-        likes = db.session.query(Like,User.Username).join(User, Like.UserId == User.Id).filter(Like.PostId == post_id)
+        likes = db.session.query(Like, User.Username).join(User, Like.UserId == User.Id).filter(Like.PostId == post_id)
         user_names = [username for _, username in likes]
 
         return jsonify({'likes': user_names}), 200
