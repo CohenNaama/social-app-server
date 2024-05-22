@@ -41,7 +41,7 @@ def paginate_query(query, model, endpoint, starting_point=0, limit=5):
         return response, 200
 
     except Exception as e:
-        msg = f"Failed to retrieve {endpoint}. \nError: {str(e)}"
+        msg = f"Failed to retrieve {endpoint}! \nError: {str(e)}"
         logger.log(level=40, msg=msg)
         return jsonify({'status': 'failed', 'message': msg}), 500
 

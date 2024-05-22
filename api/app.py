@@ -88,7 +88,7 @@ def index():
     logger.log(level=20, msg='Logger test..')
     return render_template('index.html', name='Naama')
 
-#
+
 # @app.route('/api/swagger.json')
 # def create_swagger_spec():
 #     return jsonify(spec.to_dict())

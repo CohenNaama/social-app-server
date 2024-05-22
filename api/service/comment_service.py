@@ -146,7 +146,7 @@ def delete_comment(comment_id, post_id):
         db.session.delete(comment)
         db.session.commit()
 
-        msg = f"Comment ID:{comment_id} deleted successfully."
+        msg = f"Comment ID:{comment_id} deleted successfully!"
         logger.log(level=20, msg=msg)
         return jsonify({"status": "success", "message": msg}), 204
 

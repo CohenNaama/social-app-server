@@ -97,7 +97,7 @@ def cancel_friendship(user_id, friend_id):
 
         db.session.commit()
 
-        msg = f"Friendship with User Id:{friend_id} canceled."
+        msg = f"Friendship with User Id:{friend_id} canceled!"
         logger.log(level=20, msg=msg)
         return jsonify({"status": "success", "message": msg}), 204
 

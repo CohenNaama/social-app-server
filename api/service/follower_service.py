@@ -116,7 +116,6 @@ def unfollow_user(followed_id):
             logger.log(level=20, msg=msg)
             return jsonify({"status": "failed", "message": msg}), 404
 
-        # Check if the current user is already following the specified user
         is_followed = Follower.query.filter_by(Follower_id=current_user_id, Followed_id=followed_id).first()
 
         if not is_followed:
@@ -124,7 +123,6 @@ def unfollow_user(followed_id):
             logger.log(level=20, msg=msg)
             return jsonify({"status": "failed", "message": msg}), 400
 
-        # If the current user is following, delete the corresponding follower entry
         db.session.delete(is_followed)
         db.session.commit()
 

@@ -150,7 +150,7 @@ def accept_friend_request(user_id, requester_id):
 def reject_friend_request(user_id, requester_id):
     try:
         if user_id == requester_id:
-            msg = "You cannot reject a friend request from yourself."
+            msg = "You cannot reject a friend request from yourself!"
             logger.log(level=40, msg=msg)
             return jsonify({"status": "failed", "message": msg}), 400
 

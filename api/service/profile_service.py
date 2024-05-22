@@ -109,7 +109,7 @@ def update_profile(user_id):
     try:
         profile = Profile.query.filter_by(User_id=user_id).first()
         if not profile:
-            msg = f"Profile not found for the specified User_id."
+            msg = f"Profile not found for the specified User_id!"
             logger.log(level=20, msg=msg)
             return jsonify({"status": "failed", "message": msg}), 404
 

@@ -57,7 +57,7 @@ def user_required():
 
             except Exception as e:
                 logger.log(level=40, msg=f'Error in user_required decorator: {str(e)}')
-                return jsonify(msg="Internal Server Error"), 500
+                return jsonify(msg="Internal Server Error."), 500
 
         return decorator
 

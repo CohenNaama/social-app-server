@@ -154,7 +154,7 @@ class Friend(db.Model):
         }
 
     def __repr__(self):
-        return '<Friend1: %r>' % self.Id
+        return '<Friend: %r>' % self.Id
 
 
 class FriendRequest(db.Model):

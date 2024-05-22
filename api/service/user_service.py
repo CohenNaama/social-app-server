@@ -17,7 +17,6 @@ user_service_bp = Blueprint('user_service', __name__)
 @user_service_bp.route("/login", methods=["POST"])
 @json_validator(schema=login_schema)
 def login():
-    # print('Client connected to /alerts')
     try:
         data = request.json
         user = User.query.filter_by(Username=data.get("Username")).first()
