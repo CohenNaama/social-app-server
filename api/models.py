@@ -168,7 +168,18 @@ class FriendRequest(db.Model):
     Sender = db.relationship('User', foreign_keys='FriendRequest.Sender_id')
     Receiver = db.relationship('User', foreign_keys='FriendRequest.Receiver_id')
 
-    def to_dict(self):
+    @staticmethod
+    def is_friendRequest(sender_id, receiver_id):
+        return FriendRequest.query.filter_by(Sender_id=sender_id, Receiver_id=receiver_id).first() is not None
+
+    @staticmethod
+    def exists_request(sender_id, receiver_id):
+        return FriendRequest.query.filter(
+            ((FriendRequest.Sender_id == sender_id) & (FriendRequest.Receiver_id == receiver_id)) |
+            ((FriendRequest.Sender_id == receiver_id) & (FriendRequest.Receiver_id == sender_id))
+        ).first() is not None
+
+    def to_dict(self, jwt_user_id):
         # isFriendRequest = db.session.query(FriendRequest).filter_by(Sender_id=sender_id, Receiver=jwt_user_id).first()
         sender_dict = {
             'Id': self.Sender.Id,
@@ -187,7 +198,7 @@ class FriendRequest(db.Model):
             'Sender': sender_dict,
             'Receiver': receiver_dict,
             'Created_at': self.Created_at,
-            # 'isFriendRequest': True if isFriendRequest is not None else False
+            'exists_request': self.exists_request(jwt_user_id, (self.Receiver_id or self.Sender_id))
         }
 
     def __repr__(self):
@@ -196,22 +207,33 @@ class FriendRequest(db.Model):
 
 class Follower(db.Model):
     __tablename__ = 'Followers'
-    serialize_only = ('Follower_id', 'Followed_id', 'Created_at')
+    serialize_only = ('Follower_id', 'Followed_id', 'Created_at', 'isFollowed')
 
     Id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     Follower_id = db.Column(db.Integer, db.ForeignKey('Users.Id', ondelete='CASCADE'), nullable=False)
     Followed_id = db.Column(db.Integer, db.ForeignKey('Users.Id', ), nullable=False)
     Created_at = db.Column(db.DateTime, default=datetime.utcnow())
 
-    def to_dict(self):
+    @property
+    def username(self):
+        user = User.query.get(self.Follower_id)
+        return user.Username if user else None
+
+    @staticmethod
+    def is_following(follower_id, followed_id):
+        return Follower.query.filter_by(Follower_id=follower_id, Followed_id=followed_id).first() is not None
+
+    def to_dict(self, jwt_user_id):
         return {
             'Follower_id': self.Follower_id,
             'Followed_id': self.Followed_id,
             'Created_at': self.Created_at,
+            'Follower_username': self.username,
+            'isFollowed': Follower.is_following(jwt_user_id, self.Followed_id),
         }
 
     def __repr__(self):
-        return '<Friend1: %r>' % self.Id
+        return '<Follower: %r>' % self.Follower_id
 
 
 class Post(db.Model):

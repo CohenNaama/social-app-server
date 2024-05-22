@@ -55,6 +55,7 @@ def get_comments(post_id):
         if not post:
             msg = 'Post not found.'
             logger.log(level=40, msg=msg)
+            logger.error(msg)
             return jsonify({'error': msg}), 404
 
         # comments = Comment.query.filter_by(PostId=post_id).all()

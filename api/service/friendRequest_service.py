@@ -1,6 +1,6 @@
 from datetime import datetime
 from flask import Blueprint, jsonify
-from flask_jwt_extended import jwt_required
+from flask_jwt_extended import jwt_required, get_jwt_identity
 from ..models import User, db, Friend, FriendRequest
 from ..middleware.jwt_decorators import user_required, permission_required
 from ..logging_config import logger
@@ -28,13 +28,8 @@ def send_friend_request(user_id, friend_id):
             logger.log(level=40, msg=msg)
             return jsonify({"status": "failed", "message": msg}), 400
 
-        existing_request = FriendRequest.query.filter(
-            ((FriendRequest.Sender_id == user_id) & (FriendRequest.Receiver_id == friend_id)) |
-            ((FriendRequest.Sender_id == friend_id) & (FriendRequest.Receiver_id == user_id))
-        ).first()
-
-        if existing_request:
-            msg = "Friend request already exist."
+        if FriendRequest.exists_request(user_id, friend_id):
+            msg = "Friend request already exists."
             logger.log(level=40, msg=msg)
             return jsonify({"status": "failed", "message": msg}), 400
 
@@ -51,11 +46,52 @@ def send_friend_request(user_id, friend_id):
 
         msg = f"Friend request sent to User Id:{friend_id}."
         logger.log(level=20, msg=msg)
-        return jsonify({"status": "success", "message": msg}), 200
+        return jsonify({"status": "success", "message": msg}), 204
 
     except Exception as e:
         msg = f"Failed to send friend request. Error: {str(e)}"
         logger.log(level=20, msg=msg)
+        return jsonify({'status': 'failed', 'message': msg}), 500
+
+
+@friendRequest_service_bp.route('/users/<int:user_id>/friends/cancel_request/<int:friend_id>', methods=['POST'])
+@jwt_required()
+def cancel_friend_request(user_id, friend_id):
+    try:
+        current_user = User.query.get(user_id)
+        friend_user = User.query.get(friend_id)
+
+        if not current_user or not friend_user:
+            msg = "Invalid user ID."
+            logger.error(msg)
+            return jsonify({"status": "failed", "message": msg}), 404
+
+        if user_id == friend_id:
+            msg = "You cannot cancel a friend request to yourself."
+            logger.error(msg)
+            return jsonify({"status": "failed", "message": msg}), 400
+
+        friend_request = FriendRequest.query.filter(
+            ((FriendRequest.Sender_id == user_id) & (FriendRequest.Receiver_id == friend_id)) |
+            ((FriendRequest.Sender_id == friend_id) & (FriendRequest.Receiver_id == user_id))
+        ).first()
+
+        if not friend_request:
+            msg = "Friend request does not exist."
+            logger.error(msg)
+            return jsonify({"status": "failed", "message": msg}), 400
+
+        db.session.delete(friend_request)
+        db.session.commit()
+
+        msg = f"Friend request to User Id:{friend_id} has been canceled."
+        logger.info(msg)
+        return jsonify({"status": "success", "message": msg}), 204
+
+    except Exception as e:
+        msg = f"Failed to cancel friend request. Error: {str(e)}"
+        logger.error(msg)
+        db.session.rollback()  # Rollback the session in case of error
         return jsonify({'status': 'failed', 'message': msg}), 500
 
 
@@ -150,12 +186,14 @@ def reject_friend_request(user_id, requester_id):
 @user_required()
 def get_friend_requests(user_id):
     try:
+        jwt_user_id = get_jwt_identity()
+
         user_friend_requests = FriendRequest.query.filter_by(Receiver_id=user_id).all()
 
         if not user_friend_requests:
             return jsonify([]),  200
 
-        friend_requests_data = [friend_request.to_dict() for friend_request in user_friend_requests]
+        friend_requests_data = [friend_request.to_dict(jwt_user_id) for friend_request in user_friend_requests]
 
         return jsonify({"FriendRequests": friend_requests_data}), 200
 

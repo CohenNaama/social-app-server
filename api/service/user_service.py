@@ -1,15 +1,63 @@
-import logging
-from flask import Blueprint, request, jsonify, abort
-from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
-from ..middleware.jwt_decorators import admin_required, json_validator, permission_required, user_required
+from datetime import datetime, timedelta
+from flask import Blueprint, request, jsonify
+from flask_jwt_extended import jwt_required, get_jwt_identity, create_access_token
+# from ..app import socketio
+from ..middleware.jwt_decorators import json_validator, permission_required, user_required
 from ..models import User, db, Role, Claim, Post, Friend, FriendRequest, Follower, Profile, Like, Comment
 from .claim_service import create_claims_for_user
-from ..middleware.helpers import is_admin, user_update_schema, user_create_schema, login_schema
+from ..middleware.helpers import user_create_schema, user_update_schema, login_schema
 from ..logging_config import logger
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 
 user_service_bp = Blueprint('user_service', __name__)
+
+
+# @socketio.on('/login', namespace='/alerts')
+@user_service_bp.route("/login", methods=["POST"])
+@json_validator(schema=login_schema)
+def login():
+    # print('Client connected to /alerts')
+    try:
+        data = request.json
+        user = User.query.filter_by(Username=data.get("Username")).first()
+
+        if user is None:
+            logger.log(level=20, msg="Username or/and password invalid")
+            return jsonify({"Message": "Username or/and password invalid"}), 401
+
+        password_checked = user.check_password(data.get("Password"))
+
+        if password_checked is False:
+            logger.log(level=20, msg="Username or/and password invalid")
+            return jsonify({"Message": "Username or/and password invalid"}), 401
+
+        user_claims = Claim.query.filter_by(UserId=user.Id).all()
+
+        iat = datetime.utcnow()
+        exp = datetime.utcnow() + timedelta(hours=24)
+
+        additional_claims = {
+            'iat': iat,
+            "exp": exp,
+            }
+
+        all_claims = {claim.Type: claim.Value for claim in user_claims}
+        all_claims.update(additional_claims)
+
+        access_token = create_access_token(identity=user.Id, additional_claims=all_claims)
+        # socketio.emit('UserConnected', {'sid': user.Id}, namespace='/alerts')
+        return jsonify(access_token=access_token, type='Bearer', iat=iat, exp=exp), 200
+
+    except SQLAlchemyError as e:
+        msg = f"Database error during login: {str(e)}"
+        logger.log(level=40, msg=msg)
+        return jsonify({"Error": msg}), 500
+
+    except Exception as e:
+        msg = f"An unexpected error occurred during login: {str(e)}"
+        logger.log(level=40, msg=msg)
+        return jsonify({"Error": msg}), 500
 
 
 @user_service_bp.route('/users', methods=['POST'])

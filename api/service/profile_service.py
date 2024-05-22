@@ -7,10 +7,10 @@ from ..middleware.helpers import profile_schema
 from ..middleware.jwt_decorators import json_validator, permission_required
 
 
-profile_bp = Blueprint('profile', __name__)
+profile_service_bp = Blueprint('profile', __name__)
 
 
-@profile_bp.route('/users/<int:user_id>/profile', methods=['POST'])
+@profile_service_bp.route('/users/<int:user_id>/profile', methods=['POST'])
 @jwt_required()
 @json_validator(profile_schema)
 def create_profile(user_id):
@@ -69,7 +69,7 @@ def create_profile(user_id):
         }), 500
 
 
-@profile_bp.route('/users/<int:user_id>/profile', methods=['Get'])
+@profile_service_bp.route('/users/<int:user_id>/profile', methods=['Get'])
 def get_profile_by_id(user_id):
     try:
         profile = db.session.query(Profile, User.Username, User.Email) \
@@ -101,10 +101,10 @@ def get_profile_by_id(user_id):
         return jsonify({'error': msg}), 500
 
 
-@profile_bp.route('/users/<int:user_id>/profile', methods=['PATCH'])
+@profile_service_bp.route('/users/<int:user_id>/profile', methods=['PATCH'])
 @jwt_required()
 @permission_required()
-@json_validator(profile_schema)
+# @json_validator(profile_schema)
 def update_profile(user_id):
     try:
         profile = Profile.query.filter_by(User_id=user_id).first()

@@ -98,11 +98,10 @@ def cancel_friendship(user_id, friend_id):
         db.session.commit()
 
         msg = f"Friendship with User Id:{friend_id} canceled."
-        logger.log(level=40, msg=msg)
+        logger.log(level=20, msg=msg)
         return jsonify({"status": "success", "message": msg}), 204
 
     except Exception as e:
         msg = f"Failed to cancel friendship. Error: {str(e)}"
         logger.log(level=40, msg=msg)
         return jsonify({'status': 'failed', 'message': msg}), 500
-

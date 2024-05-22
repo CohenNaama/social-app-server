@@ -87,11 +87,9 @@ profile_schema = {
         "Profile_picture": {"type": "string"},
         "Cover_photo": {"type": "string"},
         "Date_of_birth": {"type": "string", "format": "date"},
-        "Gender": {"type": "string", "enum": ["MALE", "FEMALE", "OTHER"]}
+        "Gender": {"type": "string", "enum": ["MALE", "FEMALE", "OTHER"]},
+        "User_id": {"type": "string"}
     },
     "additionalProperties": False,
     "required": []
 }
-
-
-
