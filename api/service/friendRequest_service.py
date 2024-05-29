@@ -34,7 +34,7 @@ def send_friend_request(user_id, friend_id):
             return jsonify({"status": "failed", "message": msg}), 400
 
         if are_friends(user_id, friend_id):
-            print(are_friends(user_id, friend_id))
+            # print(are_friends(user_id, friend_id))
             msg = "Users are already friends."
             logger.log(level=40, msg=msg)
             return jsonify({"status": "failed", "message": msg}), 400

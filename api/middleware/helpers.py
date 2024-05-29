@@ -8,8 +8,6 @@ logger = logging.getLogger(__name__)
 
 def is_admin(user_id):
     user = User.query.filter_by(Id=user_id).first()
-    # print("Admin_user:", user)
-    # print("user_role", user.Role_id)
 
     if user.Role_id == 1:
         return True

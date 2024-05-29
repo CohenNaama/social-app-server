@@ -17,8 +17,8 @@ def get_user_friends(user_id):
     try:
         user_friends = Friend.query.filter((Friend.Friend1 == user_id) | (Friend.Friend2 == user_id)).all()
 
-        if not user_friends:
-            return jsonify([]), 200
+        # if not user_friends:
+        #     return jsonify([]), 200
 
         friends_data = [friend.to_dict(user_id) for friend in user_friends]
         return jsonify({"Friends": friends_data}), 200

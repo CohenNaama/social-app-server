@@ -84,9 +84,9 @@ def check():
 
 
 @app.route('/index')
-def index():
+def index(user):
     logger.log(level=20, msg='Logger test..')
-    return render_template('index.html', name='Naama')
+    return render_template('index.html', name=user)
 
 
 # @app.route('/api/swagger.json')

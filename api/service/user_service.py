@@ -89,7 +89,7 @@ def create_user():
                 new_user.set_password(password)
                 db.session.add(new_user)
                 db.session.flush()
-                print(new_user.Id)
+                # print(new_user.Id)
                 create_claims_for_user(user_id=new_user.Id,
                                            username=username,
                                            email=email,

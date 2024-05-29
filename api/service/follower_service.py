@@ -21,7 +21,6 @@ follower_service_bp = Blueprint('follower_service', __name__)
 def get_user_followers(user_id):
     try:
         current_user_id = get_jwt_identity()
-        print("Received user_id:", user_id)
 
         user = User.query.filter_by(Id=user_id).first()
         if not user:
@@ -30,7 +29,6 @@ def get_user_followers(user_id):
             return jsonify({"status": "failed", "message": msg}), 404
 
         followers = Follower.query.filter_by(Followed_id=user_id).all()
-        print("Retrieved followers:", followers)
 
         followers_data = [follower.to_dict(current_user_id) for follower in followers]
         return jsonify({"Followers": followers_data}), 200

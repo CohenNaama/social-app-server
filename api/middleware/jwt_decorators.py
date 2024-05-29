@@ -43,8 +43,6 @@ def user_required():
                 claims = get_jwt()
 
                 user_id_from_request = str(request.view_args.get('user_id'))
-                print("user req:", user_id_from_request)
-                print("user claims:", claims['UserId'])
 
                 if claims['UserId'] and claims['UserId'] == user_id_from_request:
                     # kwargs['user_id_from_request'] = user_id_from_request
@@ -73,8 +71,6 @@ def permission_required():
                 claims = get_jwt()
 
                 user_id_from_request = int(request.view_args.get('user_id'))
-                print("user_id_from_request:", user_id_from_request)
-                print("current user:", claims['UserId'])
 
                 if (claims['UserId'] and claims['UserId'] == str(user_id_from_request) or claims['Role']
                         and claims['Role'] == 'Admin'):
@@ -155,9 +151,7 @@ def comment_update_decorator():
             try:
                 verify_jwt_in_request()
                 claims = get_jwt()
-
                 current_user_id = claims['UserId']
-
                 comment_id = kwargs.get('comment_id')
 
                 from ..models import Comment
