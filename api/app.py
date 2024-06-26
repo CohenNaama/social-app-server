@@ -16,6 +16,7 @@ CORS(app, supports_credentials=True)
 app.config['SQLALCHEMY_DATABASE_URI'] = 'mssql+pymssql://naama:nc2023@LAPTOP-V5SE4F0U:1433/FlaskDB'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['JSON_AS_ASCII'] = False
+app.config['JSONIFY_PRETTYPRINT_REGULAR'] = False
 db = SQLAlchemy(app)
 # socketio = SocketIO(app, cors_allowed_origins="*", logger=True, engineio_logger=True)
 
@@ -81,6 +82,17 @@ app.register_blueprint(profile_service_bp)
 def check():
     logger.log(level=20, msg='message..')
     return 'Flask is working :)'
+
+
+@app.before_request
+def before_request():
+    request.charset = 'utf-8'
+
+
+@app.after_request
+def after_request(response):
+    response.headers["Content-Type"] = "application/json; charset=utf-8"
+    return response
 
 
 @app.route('/index')

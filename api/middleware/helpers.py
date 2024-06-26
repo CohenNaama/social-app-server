@@ -70,11 +70,21 @@ post_schema = {
     "required": ["Content"]
 }
 
+post_update_schema = {
+    "type": "object",
+    "properties": {
+        "Content": {"type": "string"},
+        "Image_base64": {"type": "string"},
+    },
+    "required": []
+}
+
 comment_schema = {
     "type": "object",
     "properties": {
         "Content": {"type": "string"},
     },
+    "additionalProperties": False,
     "required": ["Content"]
 }
 

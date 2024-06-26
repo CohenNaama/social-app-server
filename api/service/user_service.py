@@ -162,7 +162,7 @@ def get_user_by_id(user_id):
             logger.log(level=20, msg=msg)
             return jsonify(None, {"message": msg}), 404,
 
-        return jsonify(f"User Id: {user_id} details:", user.to_dict()), 200
+        return jsonify(user.to_dict()), 200
 
     except Exception as e:
         msg = f"Failed to return user Id:{user_id}. \nError: {str(e)}"

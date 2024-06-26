@@ -97,9 +97,17 @@ def post_update_decorator():
                 verify_jwt_in_request()
                 claims = get_jwt()
 
-                user_id_from_request = kwargs.get('user_id')
+                post_id = kwargs.get('post_id')
 
-                if claims['UserId'] and claims['UserId'] == str(user_id_from_request):
+                from ..models import Post
+                post = Post.query.get(post_id)
+
+                if not post:
+                    msg = f"Post ID:{post_id} not found."
+                    logger.log(level=40, msg=msg)
+                    return jsonify({"status": "failed", "message": msg}), 404
+
+                if claims['UserId'] and claims['UserId'] == str(post.UserId):
                     return fn(*args, **kwargs)
                 else:
                     msg = 'Permission denied. You are unauthorized to access!'
@@ -123,14 +131,20 @@ def post_delete_decorator():
                 verify_jwt_in_request()
                 claims = get_jwt()
 
-                user_id_from_request = kwargs.get('user_id')
+                post_id = kwargs.get('post_id')
 
-                if ((claims['UserId'] and claims['UserId'] == str(user_id_from_request))
+                from ..models import Post
+                post = Post.query.get(post_id)
+
+                if not post:
+                    msg = f"Post ID:{post_id} not found."
+                    logger.log(level=40, msg=msg)
+                    return jsonify({"status": "failed", "message": msg}), 404
+
+                if ((claims['UserId'] and claims['UserId'] == str(post.UserId))
                         or (claims['Role'] and claims['Role'] == 'Admin')):
                     return fn(*args, **kwargs)
                 else:
-                    print(claims['Role'] == 'Admin')
-                    print(type(claims['Role'] == 'Admin'))
                     msg = 'Permission denied. You are unauthorized to access!'
                     logger.log(level=40, msg=msg)
                     return jsonify(msg=msg), 403

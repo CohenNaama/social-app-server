@@ -179,8 +179,14 @@ class FriendRequest(db.Model):
             ((FriendRequest.Sender_id == receiver_id) & (FriendRequest.Receiver_id == sender_id))
         ).first() is not None
 
+    @staticmethod
+    def is_sender(jwt_user_id, sender_id):
+        if sender_id == jwt_user_id:
+            return True
+        else:
+            return False
+
     def to_dict(self, jwt_user_id):
-        # isFriendRequest = db.session.query(FriendRequest).filter_by(Sender_id=sender_id, Receiver=jwt_user_id).first()
         sender_dict = {
             'Id': self.Sender.Id,
             'Username': self.Sender.Username,
@@ -198,7 +204,9 @@ class FriendRequest(db.Model):
             'Sender': sender_dict,
             'Receiver': receiver_dict,
             'Created_at': self.Created_at,
-            'exists_request': self.exists_request(jwt_user_id, (self.Receiver_id or self.Sender_id))
+            'exists_request': self.exists_request(jwt_user_id, (self.Receiver_id if jwt_user_id == self.Sender_id else
+                                                                self.Sender_id)),
+            'is_sender': self.is_sender(jwt_user_id, FriendRequest.Sender_id)
         }
 
     def __repr__(self):

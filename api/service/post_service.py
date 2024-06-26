@@ -6,7 +6,7 @@ from ..middleware.jwt_decorators import (json_validator, permission_required, us
 from ..models import User, db, Post, Like, Comment
 from ..logging_config import logger
 from sqlalchemy.exc import SQLAlchemyError
-from ..middleware.helpers import post_schema
+from ..middleware.helpers import post_schema, post_update_schema
 from ..utilities.query_utils import paginate_query
 from sqlalchemy import desc
 
@@ -31,7 +31,18 @@ def create_post(user_id):
 
         msg = f"Post created by {current_user.Username}"
         logger.log(level=20, msg=msg)
-        return jsonify({"status": "success", "message": msg}), 201
+        return jsonify({
+            "status": "success",
+            "message": msg,
+            "post": {
+                "Id": post.Id,
+                "UserId": post.UserId,
+                'Username': post.username,
+                "Content": post.Content,
+                "Image_base64": post.Image_base64,
+                "Date_posted": post.Date_posted.isoformat(),
+            }
+        }), 201
 
     except SQLAlchemyError as e:
         msg = f"Failed to create a post. \nError: {str(e)}"
@@ -70,7 +81,11 @@ def endless_scroll_posts():
             if filter_column:
                 posts_query = posts_query.filter(filter_column == filter_value)
 
-        return paginate_query(posts_query, Post, "posts", starting_point, limit)
+        user_id = get_jwt_identity()
+        posts = posts_query.offset(starting_point).limit(limit).all()
+        posts_data = [post.to_dict(user_id) for post in posts]
+
+        return jsonify({'posts_items': posts_data}), 200
 
     except SQLAlchemyError as e:
         msg = f"Failed to retrieve posts. \nError: {str(e)}"
@@ -133,45 +148,50 @@ def get_post_by_id(post_id):
 @post_service_bp.route('/users/<int:user_id>/posts/<int:post_id>', methods=['PATCH'])
 @jwt_required()
 @post_update_decorator()
-@json_validator(post_schema)
+@json_validator(post_update_schema)
 def update_post(user_id, post_id):
     try:
         current_user = User.query.get(user_id)
+        if not current_user:
+            msg = f"User with ID {user_id} not found."
+            logger.error(msg)
+            return jsonify({"status": "failed", "message": msg}), 404
 
         post = Post.query.get(post_id)
         if not post:
             msg = f"Post with ID {post_id} not found."
-            logger.log(level=20, msg=msg)
+            logger.error(msg)
             return jsonify({"status": "failed", "message": msg}), 404
 
-        if post.UserId != user_id:
-            msg = "You do not have permission to update this post."
-            logger.log(level=40, msg=msg)
-            return jsonify({"status": "failed", "message": msg}), 403
-
         data = request.get_json()
+        if not data:
+            msg = "No JSON data provided."
+            logger.error(msg)
+            return jsonify({"status": "failed", "message": msg}), 400
+
         content = data.get('Content')
         image_base64 = data.get('Image_base64')
 
-        if content is not None:
-            post.Content = content
-        if image_base64 is not None:
+        if content:
+            post.Content = content + " (Edited)"
+            post.Date_posted = datetime.utcnow()
+        if image_base64:
             post.Image_base64 = image_base64
 
         db.session.commit()
 
         msg = f"Post with ID {post_id} updated by {current_user.Username}"
-        logger.log(level=20, msg=msg)
-        return jsonify({"status": "success", "message": msg}), 204
+        logger.info(msg)
+        return jsonify({"status": "success", "message": msg}), 200
 
     except SQLAlchemyError as e:
-        msg = f"Failed to update post with ID {post_id}. \nError: {str(e)}"
-        logger.log(level=40, msg=msg)
+        msg = f"Failed to update post with ID {post_id}. SQLAlchemyError: {str(e)}"
+        logger.error(msg)
         return jsonify({'status': 'failed', 'message': msg}), 500
 
     except Exception as e:
-        msg = f"Failed to update post with ID {post_id}. \nError: {str(e)}"
-        logger.log(level=40, msg=msg)
+        msg = f"Failed to update post with ID {post_id}. Exception: {str(e)}"
+        logger.error(msg)
         return jsonify({'error': msg}), 500
 
 

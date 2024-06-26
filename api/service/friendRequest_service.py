@@ -34,7 +34,6 @@ def send_friend_request(user_id, friend_id):
             return jsonify({"status": "failed", "message": msg}), 400
 
         if are_friends(user_id, friend_id):
-            # print(are_friends(user_id, friend_id))
             msg = "Users are already friends."
             logger.log(level=40, msg=msg)
             return jsonify({"status": "failed", "message": msg}), 400
@@ -72,8 +71,7 @@ def cancel_friend_request(user_id, friend_id):
             return jsonify({"status": "failed", "message": msg}), 400
 
         friend_request = FriendRequest.query.filter(
-            ((FriendRequest.Sender_id == user_id) & (FriendRequest.Receiver_id == friend_id)) |
-            ((FriendRequest.Sender_id == friend_id) & (FriendRequest.Receiver_id == user_id))
+            (FriendRequest.Sender_id == user_id) & (FriendRequest.Receiver_id == friend_id)
         ).first()
 
         if not friend_request:
@@ -91,7 +89,7 @@ def cancel_friend_request(user_id, friend_id):
     except Exception as e:
         msg = f"Failed to cancel friend request. Error: {str(e)}"
         logger.error(msg)
-        db.session.rollback()  # Rollback the session in case of error
+        db.session.rollback()
         return jsonify({'status': 'failed', 'message': msg}), 500
 
 
@@ -194,7 +192,6 @@ def get_friend_requests(user_id):
             return jsonify([]),  200
 
         friend_requests_data = [friend_request.to_dict(jwt_user_id) for friend_request in user_friend_requests]
-
         return jsonify({"FriendRequests": friend_requests_data}), 200
 
     except SQLAlchemyError as e:
@@ -206,3 +203,29 @@ def get_friend_requests(user_id):
         msg = f"Failed to fetch friend requests for user ID: {user_id}. \nError: {str(e)}"
         logger.log(level=40, msg=msg)
         return jsonify({'status': 'failed', 'message': msg}), 500
+
+
+@friendRequest_service_bp.route('/users/<int:user_id>/friend_requests/sent', methods=['GET'])
+@jwt_required()
+@user_required()
+def get_sent_friend_requests(user_id):
+    try:
+        jwt_user_id = get_jwt_identity()
+        user_sent_requests = FriendRequest.query.filter_by(Sender_id=user_id).all()
+
+        if not user_sent_requests:
+            return jsonify([]), 200
+
+        friend_requests_data = [friend_request.to_dict(jwt_user_id) for friend_request in user_sent_requests]
+        return jsonify({"SentFriendRequests": friend_requests_data}), 200
+
+    except SQLAlchemyError as e:
+        msg = f"Failed to fetch sent friend requests for user ID: {user_id}. \nError: {str(e)}"
+        logger.log(level=40, msg=msg)
+        return jsonify({'status': 'failed', 'message': msg}), 500
+
+    except Exception as e:
+        msg = f"Failed to fetch sent friend requests for user ID: {user_id}. \nError: {str(e)}"
+        logger.log(level=40, msg=msg)
+        return jsonify({'status': 'failed', 'message': msg}), 500
+
