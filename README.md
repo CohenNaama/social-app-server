@@ -15,8 +15,8 @@ This is a Flask-based social application that includes JWT authentication, SQLAl
 ## Features
 
 - User authentication with JWT
-- Real-time communication with SocketIO -- Coming soon.. in the process of running..
-- RESTful APIs
+- Real-time communication with SocketIO for a real-time notification and update system.
+- APIs-Application Programming Interface,
 - Swagger for API documentation -- Currently inactive
 - SQLAlchemy for database management
 - Flask-Migrate for database migrations
