@@ -6,8 +6,10 @@ from sqlalchemy.exc import SQLAlchemyError
 from ..logging_config import logger
 from ..middleware.jwt_decorators import json_validator, comment_delete_decorator, comment_update_decorator
 from ..middleware.helpers import comment_schema
-from ..models import Comment, Post, db, User
+from ..models import Comment, Post, db, User, Notification
+from .notification_service import create_notification
 from sqlalchemy import desc
+from ..app import socketio
 
 comment_service_bp = Blueprint('comment_service', __name__)
 
@@ -18,32 +20,32 @@ comment_service_bp = Blueprint('comment_service', __name__)
 def create_comment(post_id):
     try:
         current_user_id = get_jwt_identity()
-        print("Current User ID:", current_user_id)
-
         data = request.get_json()
         content = data.get('Content')
         current_time = datetime.utcnow()
 
         post = Post.query.get(post_id)
         if not post:
-            msg = f"Post with ID {post_id} not found."
-            return jsonify({"status": "failed", "message": msg}), 404
+            return jsonify({"status": "failed", "message": f"Post with ID {post_id} not found."}), 404
 
         comment = Comment(Content=content, UserId=current_user_id, PostId=post_id, Date_commented=current_time)
         db.session.add(comment)
+
+        notification_message = f'{User.query.get(current_user_id).Username} commented on your post.'
+        notification = create_notification(post.UserId, notification_message)
+
         db.session.commit()
 
-        msg = f"Comment created by user {current_user_id} for post {post_id}"
-        return jsonify({"status": "success", "message": msg}), 201
+        socketio.emit('new_notification', notification.to_dict(), to=f'user_{post.UserId}')
+
+        return jsonify({"status": "success", "message": "Comment created successfully."}), 201
 
     except SQLAlchemyError as e:
-        msg = f"Failed to create a comment. \nError: {str(e)}"
-        return jsonify({'status': 'failed', 'message': msg}), 500
+        db.session.rollback()
+        return jsonify({'status': 'failed', 'message': str(e)}), 500
 
     except Exception as e:
-        msg = f"Failed to create a comment. \nError: {str(e)}"
-        logger.log(level=40, msg=msg)
-        return jsonify({'error': msg}), 500
+        return jsonify({'status': 'failed', 'message': str(e)}), 500
 
 
 @comment_service_bp.route('/posts/<int:post_id>/comments', methods=['GET'])
@@ -57,9 +59,6 @@ def get_comments(post_id):
             logger.log(level=40, msg=msg)
             logger.error(msg)
             return jsonify({'error': msg}), 404
-
-        # comments = Comment.query.filter_by(PostId=post_id).all()
-        # comments_data = [comment.to_dict() for comment in comments]
 
         comments = (
             db.session.query(Comment)

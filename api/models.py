@@ -250,7 +250,6 @@ class Post(db.Model):
 
     Id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     Content = db.Column(db.Text, nullable=False)
-    # Content = db.Column(db.Text(collation='utf8mb4_unicode_ci'))
     Date_posted = db.Column(db.DateTime, nullable=False, default=datetime.utcnow())
     UserId = db.Column(db.Integer, db.ForeignKey('Users.Id', ondelete='CASCADE'), nullable=False)
     Image_base64 = db.Column(db.Text, nullable=True)
@@ -330,6 +329,34 @@ class Comment(db.Model):
 
     def __repr__(self):
         return '<Comment: %r>' % self.Id
+
+
+class Notification(db.Model):
+    __tablename__ = 'Notifications'
+
+    Id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    UserId = db.Column(db.Integer, db.ForeignKey('Users.Id', ondelete='CASCADE'), nullable=False)
+    Message = db.Column(db.String(255), nullable=False)
+    Created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    Read = db.Column(db.Boolean, default=False)
+
+    def __init__(self, UserId, Message, Read=False):
+        self.UserId = UserId
+        self.Message = Message
+        self.Read = Read
+
+    def to_dict(self):
+        return {
+            'Id': self.Id,
+            'UserId': self.UserId,
+            'Message': self.Message,
+            'Created_at': self.Created_at.isoformat(),
+            'Read': self.Read,
+
+        }
+
+    def __repr__(self):
+        return f'<Notification: {self.Message}>'
 
 # with app.app_context():
 #     db.create_all()

@@ -151,7 +151,6 @@ def get_users():
 
 @user_service_bp.route('/users/<int:user_id>', methods=['GET'])
 @jwt_required()
-@permission_required()
 def get_user_by_id(user_id):
     current_user_id = get_jwt_identity()
     print("current_user_id:", current_user_id)
