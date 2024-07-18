@@ -16,6 +16,7 @@ This is a Flask-based social application that includes JWT authentication, SQLAl
 
 - User authentication with JWT
 - Real-time communication with SocketIO for a real-time notification and update system.
+- Real-time Chat System: Supports real-time messaging between users with notifications.
 - APIs-Application Programming Interface,
 - Swagger for API documentation -- Currently inactive
 - SQLAlchemy for database management
@@ -37,29 +38,40 @@ Follow these steps to get the project up and running on your local machine.
 
 Clone the project repository from Bitbucket.
 
+~~~~
 git clone https://Cohen_Naama@bitbucket.org/myfirstflaskapp/social-app-server.git
 cd social-app-server
+~~~~
 
 ### Step 2: Create and activate a virtual environment
 
+~~~~
 python -m venv venv
 source venv/bin/activate   # On Windows use `venv\Scripts\activate`
+~~~~
 
 ### Step 3: Install dependencies
 
+~~~~
 pip install -r requirements.txt
+~~~~
 
 ### Step 4: Set up the database
 Ensure you have SQL Server running and update the database connection string in app.py:
 
+~~~~
 app.config['SQLALCHEMY_DATABASE_URI'] = 'mssql+pymssql://username:password@hostname:port/database'
+~~~~
 
 Run the following command to create the database tables:
 
+~~~~
 flask db upgrade
+~~~~
 
 ### Step 5: Run the application
 Start the Flask development server.
 
+~~~~
 flask run
-
+~~~~
