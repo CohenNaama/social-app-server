@@ -2,9 +2,11 @@ from datetime import datetime
 from flask import Blueprint, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from ..models import User, db, Friend, FriendRequest
-from ..middleware.jwt_decorators import user_required, permission_required
+from ..middleware.jwt_decorators import user_required
 from ..logging_config import logger
 from sqlalchemy.exc import SQLAlchemyError
+from ..app import socketio
+from .notification_service import create_notification
 
 
 friendRequest_service_bp = Blueprint('friendRequest_service', __name__)
@@ -41,6 +43,12 @@ def send_friend_request(user_id, friend_id):
         friend_request = FriendRequest(Sender_id=user_id, Receiver_id=friend_id, Created_at=current_time)
 
         db.session.add(friend_request)
+
+        notification_message = f'{current_user.Username} sent you a friend request.'
+        notification = create_notification(friend_id, notification_message)
+
+        socketio.emit('new_notification', notification.to_dict(), to=f'user_{friend_id}')
+
         db.session.commit()
 
         msg = f"Friend request sent to User Id:{friend_id}."
@@ -130,6 +138,12 @@ def accept_friend_request(user_id, requester_id):
 
         db.session.add(friendship)
         db.session.delete(existing_request)
+
+        notification_message = f'{User.query.get(user_id).Username} accepted your friend request.'
+        notification = create_notification(requester_id, notification_message)
+
+        socketio.emit('new_notification', notification.to_dict(), to=f'user_{requester_id}')
+
         db.session.commit()
 
         msg = f"Friend request from User Id:{requester_id} accepted."

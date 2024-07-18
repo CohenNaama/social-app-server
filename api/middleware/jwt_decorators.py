@@ -4,8 +4,9 @@ from flask import jsonify, request, abort, current_app
 from functools import wraps
 import jsonschema
 from jsonschema import validate
-
+from ..models import Message
 from ..logging_config import logger
+import logging
 
 
 def admin_required():
@@ -60,6 +61,7 @@ def user_required():
         return decorator
 
     return wrapper
+
 
 
 def permission_required():

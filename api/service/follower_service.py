@@ -1,16 +1,12 @@
-import logging
 from datetime import datetime
-from flask import Blueprint, request, jsonify, abort
-from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
-from ..middleware.jwt_decorators import admin_required, json_validator
-from ..models import User, db, Role, Claim, Friend, Follower
-from .claim_service import create_claims_for_user
-from ..middleware.helpers import is_admin, user_update_schema, user_create_schema, login_schema
+from flask import Blueprint, jsonify
+from flask_jwt_extended import jwt_required, get_jwt_identity
+from ..models import User, db, Follower
 from ..logging_config import logger
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.sql import exists
-from sqlalchemy import desc
+from ..app import socketio
+from .notification_service import create_notification
 
 
 follower_service_bp = Blueprint('follower_service', __name__)
@@ -78,6 +74,12 @@ def follow_user(followed_id):
 
         new_follow = Follower(Follower_id=current_user_id, Followed_id=followed_id, Created_at=current_time)
         db.session.add(new_follow)
+
+        notification_message = f'{User.query.get(current_user_id).Username} started following you.'
+        notification = create_notification(followed_id, notification_message)
+
+        socketio.emit('new_notification', notification.to_dict(), to=f'user_{followed_id}')
+
         db.session.commit()
 
         msg = f"You are following User Id:{followed_id}"
@@ -122,6 +124,12 @@ def unfollow_user(followed_id):
             return jsonify({"status": "failed", "message": msg}), 400
 
         db.session.delete(is_followed)
+
+        notification_message = f'{User.query.get(current_user_id).Username} unfollowed you.'
+        notification = create_notification(followed_id, notification_message)
+
+        socketio.emit('new_notification', notification.to_dict(), to=f'user_{followed_id}')
+
         db.session.commit()
 
         msg = f"You have unfollowed User Id:{followed_id}"

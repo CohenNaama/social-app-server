@@ -6,13 +6,16 @@ from flask_bcrypt import Bcrypt
 from flask_migrate import Migrate
 from flask_cors import CORS
 from flask import Flask, render_template, request
-from flask_socketio import SocketIO,  join_room, leave_room
+from flask_socketio import SocketIO
 
 
 app = Flask(__name__)
 CORS(app, supports_credentials=True)
 
 app.config['SQLALCHEMY_DATABASE_URI'] = 'mssql+pymssql://naama:nc2024@LAPTOP-V5SE4F0U:1433/FlaskDB'
+app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
+    'connect_args': {'charset': 'utf8'}
+}
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['JSON_AS_ASCII'] = False
 app.config['JSONIFY_PRETTYPRINT_REGULAR'] = False
@@ -64,6 +67,8 @@ from .service.friendRequest_service import friendRequest_service_bp
 from .service.like_service import like_service_bp
 from .service.profile_service import profile_service_bp
 from .service.notification_service import notifications_service_bp
+from .service.message_service import message_service_bp
+from .sockets import socket_events
 
 
 app.register_blueprint(user_service_bp, db=db)
@@ -76,10 +81,19 @@ app.register_blueprint(friendRequest_service_bp)
 app.register_blueprint(like_service_bp)
 app.register_blueprint(profile_service_bp)
 app.register_blueprint(notifications_service_bp,  url_prefix='/api')
+app.register_blueprint(message_service_bp, url_prefix='/api')
+
 
 
 @app.route('/')
 def check():
+    """
+        Health check endpoint.
+        ---
+        responses:
+            200:
+                description: Flask is working
+        """
     logger.log(level=20, msg='message..')
     return 'Flask is working :)'
 
@@ -96,27 +110,10 @@ def after_request(response):
 
 
 @app.route('/index')
-def index(user):
+def index():
+    user = request.args.get('user', 'Guest')
     logger.log(level=20, msg='Logger test..')
     return render_template('index.html', name=user)
-
-
-@socketio.on('connect')
-def handle_connect():
-    user_id = request.args.get('user_id')
-    if user_id:
-        join_room(f'user_{user_id}')
-        print(f'User {user_id} connected')
-    else:
-        print('No user_id provided')
-
-
-@socketio.on('disconnect')
-def handle_disconnect():
-    user_id = request.args.get('user_id')
-    if user_id:
-        leave_room(f'user_{user_id}')
-        print(f'User {user_id} disconnected')
 
 
 if __name__ == '__main__':
