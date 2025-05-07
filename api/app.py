@@ -7,15 +7,16 @@ from flask_migrate import Migrate
 from flask_cors import CORS
 from flask import Flask, render_template, request
 from flask_socketio import SocketIO
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
 
 
 app = Flask(__name__)
 CORS(app, supports_credentials=True)
 
-app.config['SQLALCHEMY_DATABASE_URI'] = 'mssql+pymssql://naama:nc2024@LAPTOP-V5SE4F0U:1433/FlaskDB'
-app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
-    'connect_args': {'charset': 'utf8'}
-}
+app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URI')
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['JSON_AS_ASCII'] = False
 app.config['JSONIFY_PRETTYPRINT_REGULAR'] = False
@@ -26,35 +27,21 @@ db = SQLAlchemy(app)
 bcrypt = Bcrypt(app)
 migrate = Migrate(app, db)
 
-
-app.config['JWT_SECRET_KEY'] = '4a7adff1be5c465bbd6aa3bb84f984c1'
+app.config['JWT_SECRET_KEY'] = os.getenv('JWT_SECRET_KEY')
 jwt = JWTManager(app)
+
 socketio = SocketIO(app, cors_allowed_origins="*")
 
 
 app.json_encoder = LazyJSONEncoder
 
 app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
+    'connect_args': {'charset': 'utf8'},
     'pool_recycle': 299,
     'pool_timeout': 20,
     'pool_pre_ping': True,
     'echo_pool': True,
 }
-
-
-swagger = Swagger(app, template={
-    "swaggerUiPrefix": "/docs"
-})
-
-
-# @app.route('/swagger.json')
-# def create_swagger_spec():
-#     return jsonify(swagger(app))
-#
-#
-# @app.route('/flasgger_static/<path:filename>')
-# def send_static(filename):
-#     return send_from_directory('flasgger_static', filename)
 
 
 from .service.user_service import user_service_bp
@@ -82,7 +69,6 @@ app.register_blueprint(like_service_bp)
 app.register_blueprint(profile_service_bp)
 app.register_blueprint(notifications_service_bp,  url_prefix='/api')
 app.register_blueprint(message_service_bp, url_prefix='/api')
-
 
 
 @app.route('/')

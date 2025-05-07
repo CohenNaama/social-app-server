@@ -13,7 +13,6 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 user_service_bp = Blueprint('user_service', __name__)
 
 
-# @socketio.on('/login', namespace='/alerts')
 @user_service_bp.route("/login", methods=["POST"])
 @json_validator(schema=login_schema)
 def login():
@@ -45,7 +44,6 @@ def login():
         all_claims.update(additional_claims)
 
         access_token = create_access_token(identity=user.Id, additional_claims=all_claims)
-        # socketio.emit('UserConnected', {'sid': user.Id}, namespace='/alerts')
         return jsonify(access_token=access_token, type='Bearer', iat=iat, exp=exp), 200
 
     except SQLAlchemyError as e:
