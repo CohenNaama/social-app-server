@@ -49,3 +49,40 @@ Thumbs.db
 *.wmv
 
 .venv/
+
+.env
+
+*.db
+__pycache__/
+build/
+.pytest_cache/
+logs.log
+
+
+# Virtual envs
+venv/
+.venv/
+
+# Python junk
+
+*.egg-info/
+
+
+# Logs
+logs/
+log/
+*.log
+*.log.*
+*.out
+*.err
+
+# Flask/Env files (סודות)
+.flaskenv
+.env
+.env.*
+instance/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
