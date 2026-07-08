@@ -4,11 +4,11 @@
 ![Socket.IO](https://img.shields.io/badge/real--time-Socket.IO-purple)
 ![SQL Server](https://img.shields.io/badge/database-MSSQL-CC2927?logo=microsoftsqlserver&logoColor=white)
 ![JWT](https://img.shields.io/badge/auth-JWT-green)
-![Bitbucket](https://img.shields.io/badge/repo-Bitbucket-0052CC?logo=bitbucket)
+![GitHub](https://img.shields.io/badge/repo-GitHub-181717?logo=github)
 
 A **Flask-based backend** powering a full-stack social networking platform with real-time communication, authentication, and database management.  
 This repository contains the **server-side implementation** – APIs, sockets, persistence, and domain logic.  
-> ℹ️ The **frontend (React + Redux)** lives in a [separate repo](https://bitbucket.org/myfirstflaskapp/social-app-client/src/master/).
+> ℹ️ The **frontend (React + Redux)** lives in a [separate repository](https://github.com/CohenNaama/social-app-client).
 
 ---
 
@@ -32,7 +32,7 @@ This repository contains the **server-side implementation** – APIs, sockets, p
 **Database:** Microsoft SQL Server  
 **Frontend (separate repo):** React · Redux · Axios Interceptors · Material-UI  
 **DevOps (Planned):**  
-- Bitbucket Pipelines (CI/CD)  
+- CI/CD pipeline 
 - Dockerized deployment  
 - Azure cloud hosting
 
@@ -64,7 +64,7 @@ social-app-server/
 
 ### 1. Clone the repository
 ```bash
-git clone https://bitbucket.org/myfirstflaskapp/social-app-server.git
+git clone https://github.com/CohenNaama/social-app-server.git
 cd social-app-server
 ```
 
@@ -104,7 +104,7 @@ Server will start at: [http://127.0.0.1:5000](http://127.0.0.1:5000)
 ## 📌 Status
 
 ✅ Core backend features implemented: authentication, real-time chat, friends system, notifications  
-🚧 In progress: DevOps setup (Bitbucket Pipelines for CI/CD)  
+🚧 In progress: DevOps setup (CI/CD pipeline) 
 
 ---
 
@@ -125,18 +125,17 @@ Server will start at: [http://127.0.0.1:5000](http://127.0.0.1:5000)
 ---
 
 ## 🔗 Related Repositories
-- **Backend (this repo):** Flask + MSSQL + Socket.IO  
-- **Frontend:** [Social App Client (React + Redux)](https://bitbucket.org/myfirstflaskapp/social-app-client/src/master/)
- 
+
+- **Backend (Flask):** [Social App – Backend](https://github.com/CohenNaama/social-app-server)
+- **Frontend (React):** [Social App – Frontend](https://github.com/CohenNaama/social-app-client)
 
 ---
 
 ## 🗓️ Future Plans
 - Dockerized deployment  
 - Azure cloud hosting  
-- CI/CD with Bitbucket Pipelines  
+- CI/CD Pipelines  
 
 ---
 
-## 🤝 Why Bitbucket?
-This project is intentionally hosted on **Bitbucket** to practice working with Bitbucket Pipelines, teams, and private repositories as part of a DevOps workflow.
+
